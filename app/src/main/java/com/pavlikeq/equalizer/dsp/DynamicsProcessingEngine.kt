@@ -78,6 +78,8 @@ class DynamicsProcessingEngine(
         private const val CHANNEL_COUNT = 2 // Stereo processing
         private const val PRIORITY_DEFAULT = 100 // High priority audio effect
         private const val WIDEBAND_MBC_CUTOFF_HZ = 20000.0f
+        const val BASS_FREQ_HZ = 100.0f
+        const val TREBLE_FREQ_HZ = 10000.0f
     }
 
     // Active DynamicsProcessing instances mapped by audioSessionId
@@ -89,6 +91,12 @@ class DynamicsProcessingEngine(
 
     private val _preampGainDb = MutableStateFlow(0.0f)
     val preampGainDb: StateFlow<Float> = _preampGainDb.asStateFlow()
+
+    private val _bassGainDb = MutableStateFlow(0.0f)
+    val bassGainDb: StateFlow<Float> = _bassGainDb.asStateFlow()
+
+    private val _trebleGainDb = MutableStateFlow(0.0f)
+    val trebleGainDb: StateFlow<Float> = _trebleGainDb.asStateFlow()
 
     private val _bands = MutableStateFlow(EqBand.createBands(initialBandCount))
     val bands: StateFlow<List<EqBand>> = _bands.asStateFlow()
@@ -254,6 +262,82 @@ class DynamicsProcessingEngine(
     }
 
     /**
+     * Toggles the Limiter stage enabled/disabled in-place.
+     */
+    fun setLimiterEnabled(enabled: Boolean) {
+        setLimiter(_limiterConfig.value.copy(isEnabled = enabled))
+    }
+
+    /**
+     * Updates Tone Control Bass gain in-place (Low Shelf filter at 100 Hz).
+     */
+    fun setBassGain(gainDb: Float) {
+        val clamped = EqBand.clampGain(gainDb)
+        _bassGainDb.value = clamped
+        val dpBand = DynamicsProcessing.EqBand(true, BASS_FREQ_HZ, clamped)
+
+        activeEffects.forEach { (sessionId, effect) ->
+            try {
+                effect.setPostEqBandAllChannelsTo(0, dpBand)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error updating bass gain in-place on session $sessionId", e)
+            }
+        }
+    }
+
+    /**
+     * Updates Tone Control Treble gain in-place (High Shelf filter at 10 kHz).
+     */
+    fun setTrebleGain(gainDb: Float) {
+        val clamped = EqBand.clampGain(gainDb)
+        _trebleGainDb.value = clamped
+        val dpBand = DynamicsProcessing.EqBand(true, TREBLE_FREQ_HZ, clamped)
+
+        activeEffects.forEach { (sessionId, effect) ->
+            try {
+                effect.setPostEqBandAllChannelsTo(1, dpBand)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error updating treble gain in-place on session $sessionId", e)
+            }
+        }
+    }
+
+    /**
+     * Updates Q factor for a specific band in memory.
+     */
+    fun setBandQ(bandIndex: Int, qFactor: Float) {
+        val currentList = _bands.value
+        if (bandIndex !in currentList.indices) return
+        val clampedQ = qFactor.coerceIn(0.1f, 10.0f)
+        val updatedBand = currentList[bandIndex].copy(qFactor = clampedQ)
+        _bands.value = currentList.toMutableList().also { it[bandIndex] = updatedBand }
+    }
+
+    /**
+     * Updates center frequency for a specific band in-place.
+     */
+    fun setBandFrequency(bandIndex: Int, freqHz: Float) {
+        val currentList = _bands.value
+        if (bandIndex !in currentList.indices) return
+        val clampedFreq = freqHz.coerceIn(20.0f, 20000.0f)
+        val updatedBand = currentList[bandIndex].copy(centerFreqHz = clampedFreq)
+        _bands.value = currentList.toMutableList().also { it[bandIndex] = updatedBand }
+
+        val dpBand = DynamicsProcessing.EqBand(
+            updatedBand.isEnabled,
+            updatedBand.centerFreqHz,
+            updatedBand.gainDb
+        )
+        activeEffects.forEach { (sessionId, effect) ->
+            try {
+                effect.setPreEqBandAllChannelsTo(bandIndex, dpBand)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error updating band $bandIndex frequency on session $sessionId", e)
+            }
+        }
+    }
+
+    /**
      * Updates Multiband Compressor (MBC) configuration in-place.
      */
     fun setCompressor(config: CompressorConfig) {
@@ -287,6 +371,8 @@ class DynamicsProcessingEngine(
             val config = buildDynamicsProcessingConfig(
                 bands = _bands.value,
                 preampDb = _preampGainDb.value,
+                bassDb = _bassGainDb.value,
+                trebleDb = _trebleGainDb.value,
                 limiter = _limiterConfig.value,
                 compressor = _compressorConfig.value
             )
@@ -363,6 +449,8 @@ class DynamicsProcessingEngine(
     private fun buildDynamicsProcessingConfig(
         bands: List<EqBand>,
         preampDb: Float,
+        bassDb: Float,
+        trebleDb: Float,
         limiter: LimiterConfig,
         compressor: CompressorConfig
     ): DynamicsProcessing.Config {
@@ -373,8 +461,8 @@ class DynamicsProcessingEngine(
             bands.size, // preEqBandCount
             true, // mbcInUse (allocated so it can be enabled dynamically)
             1, // mbcBandCount (wideband compressor)
-            false, // postEqInUse
-            0, // postEqBandCount
+            true, // postEqInUse
+            2, // postEqBandCount (Tone controls: Bass & Treble)
             true // limiterInUse
         )
 
@@ -388,6 +476,12 @@ class DynamicsProcessingEngine(
             eq.setBand(band.index, dpBand)
         }
         builder.setPreEqAllChannelsTo(eq)
+
+        // Post-EQ stage for Tone Controls (Bass @ 100Hz, Treble @ 10kHz)
+        val postEq = DynamicsProcessing.Eq(true, true, 2)
+        postEq.setBand(0, DynamicsProcessing.EqBand(true, BASS_FREQ_HZ, bassDb))
+        postEq.setBand(1, DynamicsProcessing.EqBand(true, TREBLE_FREQ_HZ, trebleDb))
+        builder.setPostEqAllChannelsTo(postEq)
 
         // Multiband Compressor stage
         val dpMbc = createDpMbc(compressor)

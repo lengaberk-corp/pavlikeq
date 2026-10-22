@@ -12,6 +12,7 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import com.pavlikeq.equalizer.interception.ShizukuHelper
 import com.pavlikeq.equalizer.service.EqualizerService
+import com.pavlikeq.equalizer.ui.poweramp.PowerampEqScreen
 import com.pavlikeq.equalizer.ui.theme.PavlikEqTheme
 import rikka.shizuku.Shizuku
 
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PavlikEqTheme {
-                EqualizerScreen(viewModel = viewModel)
+                PowerampEqScreen(viewModel = viewModel)
             }
         }
     }

@@ -34,6 +34,15 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
     private val _preampGainDb = MutableStateFlow(0f)
     val preampGainDb: StateFlow<Float> = _preampGainDb.asStateFlow()
 
+    private val _isLimiterEnabled = MutableStateFlow(true)
+    val isLimiterEnabled: StateFlow<Boolean> = _isLimiterEnabled.asStateFlow()
+
+    private val _bassPercentage = MutableStateFlow(32)
+    val bassPercentage: StateFlow<Int> = _bassPercentage.asStateFlow()
+
+    private val _treblePercentage = MutableStateFlow(16)
+    val treblePercentage: StateFlow<Int> = _treblePercentage.asStateFlow()
+
     private val _selectedPreset = MutableStateFlow<EqPreset?>(EqPreset.FLAT)
     val selectedPreset: StateFlow<EqPreset?> = _selectedPreset.asStateFlow()
 
@@ -84,6 +93,7 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
                     _isEngineEnabled.value = service.dspEngine.isEngineEnabled.value
                     _bands.value = service.dspEngine.bands.value
                     _preampGainDb.value = service.dspEngine.preampGainDb.value
+                    _isLimiterEnabled.value = service.dspEngine.limiterConfig.value.isEnabled
                     _currentOutputType.value = service.audioDeviceManager.currentOutputType.value
                     _currentDeviceName.value = service.audioDeviceManager.currentDeviceName.value
                 }
@@ -121,6 +131,45 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
         val newBands = _bands.value.applyPreset(preset)
         _bands.value = newBands
         EqualizerService.instance?.dspEngine?.applyPreset(preset)
+    }
+
+    fun setLimiterEnabled(enabled: Boolean) {
+        _isLimiterEnabled.value = enabled
+        EqualizerService.instance?.dspEngine?.setLimiterEnabled(enabled)
+    }
+
+    fun setBassPercentage(percentage: Int) {
+        val clamped = percentage.coerceIn(0, 100)
+        _bassPercentage.value = clamped
+        val gainDb = (clamped / 100f) * 12.0f
+        EqualizerService.instance?.dspEngine?.setBassGain(gainDb)
+    }
+
+    fun setTreblePercentage(percentage: Int) {
+        val clamped = percentage.coerceIn(0, 100)
+        _treblePercentage.value = clamped
+        val gainDb = (clamped / 100f) * 12.0f
+        EqualizerService.instance?.dspEngine?.setTrebleGain(gainDb)
+    }
+
+    fun setBandQ(bandIndex: Int, qFactor: Float) {
+        val current = _bands.value.toMutableList()
+        val idx = current.indexOfFirst { it.index == bandIndex }
+        if (idx != -1) {
+            current[idx] = current[idx].copy(qFactor = qFactor.coerceIn(0.1f, 10.0f))
+            _bands.value = current
+        }
+        EqualizerService.instance?.dspEngine?.setBandQ(bandIndex, qFactor)
+    }
+
+    fun setBandFrequency(bandIndex: Int, freqHz: Float) {
+        val current = _bands.value.toMutableList()
+        val idx = current.indexOfFirst { it.index == bandIndex }
+        if (idx != -1) {
+            current[idx] = current[idx].copy(centerFreqHz = freqHz.coerceIn(20f, 20000f))
+            _bands.value = current
+        }
+        EqualizerService.instance?.dspEngine?.setBandFrequency(bandIndex, freqHz)
     }
 
     fun resetToFlat() {
