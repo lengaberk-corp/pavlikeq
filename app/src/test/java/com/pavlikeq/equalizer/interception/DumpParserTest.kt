@@ -140,4 +140,19 @@ class DumpParserTest {
         assertTrue(sessions.any { it.sessionId == 55 && it.sampleRate == 48000 && it.uid == 10234 })
         assertTrue(sessions.any { it.sessionId == 77 && it.sampleRate == 96000 && it.uid == 10666 })
     }
+
+    @Test
+    fun `parseAudioFlingerState reports paused tracks in knownOutputSessionIds`() {
+        val dump = """
+            Output thread 0xb400007890 (type 0 (MIXER))
+              Tracks:
+               Session   Id Client Fmt Chn mask Session fCount S F SRate  L dB   R dB
+                    17    1  10234   1        3      17  192000 p Y 48000     0      0
+                    25    2  10999   1        3      25  192000 s N 44100     0      0
+        """.trimIndent()
+
+        val state = DumpParser.parseAudioFlingerState(dump)
+        assertEquals(listOf(17), state.activeSessions.map { it.sessionId })
+        assertTrue(state.knownOutputSessionIds.containsAll(setOf(17, 25)))
+    }
 }

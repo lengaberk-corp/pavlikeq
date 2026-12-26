@@ -16,12 +16,16 @@ import androidx.core.content.ContextCompat
 import com.pavlikeq.equalizer.PavlikEqApp
 import com.pavlikeq.equalizer.dsp.DynamicsProcessingEngine
 import com.pavlikeq.equalizer.interception.AudioSessionTracker
+import com.pavlikeq.equalizer.interception.ShizukuHelper
 import com.pavlikeq.equalizer.routing.AudioDeviceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -50,9 +54,8 @@ class EqualizerService : Service() {
         const val EXTRA_SESSION_ID = "com.pavlikeq.equalizer.extra.SESSION_ID"
         const val EXTRA_PACKAGE_NAME = "com.pavlikeq.equalizer.extra.PACKAGE_NAME"
 
-        @Volatile
-        var instance: EqualizerService? = null
-            private set
+        private val instance = MutableStateFlow<EqualizerService?>(null)
+        val running = instance.asStateFlow()
 
         /**
          * Starts the equalizer service as a foreground service.
@@ -107,8 +110,9 @@ class EqualizerService : Service() {
     }
 
     private val binder = LocalBinder()
-    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
+    private val settings get() = (application as PavlikEqApp).settings
     val dspEngine by lazy { DynamicsProcessingEngine() }
     val audioDeviceManager by lazy { AudioDeviceManager(applicationContext) }
 
@@ -116,12 +120,24 @@ class EqualizerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
+        serviceScope.launch(Dispatchers.Default) {
+            settings.config.collect { next ->
+                dspEngine.applyConfig(next)
+                // StateFlow is inherently conflated; pausing 20 ms coalesces rapid slider drags
+                // to <=50 Hz while keeping single discrete changes at 0 ms latency.
+                delay(20L)
+            }
+        }
+        serviceScope.launch(Dispatchers.Default) {
+            audioDeviceManager.currentRoute.collect { route ->
+                settings.switchDevice(route.profileKey)
+            }
+        }
+        instance.value = this
         Log.i(TAG, "EqualizerService created")
 
         audioDeviceManager.startMonitoring()
         observeStateAndSyncNotification()
-        observeActiveAudioSessions()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -137,23 +153,27 @@ class EqualizerService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_TOGGLE_EQUALIZER -> {
-                val newState = !dspEngine.isEngineEnabled.value
-                dspEngine.setEnabled(newState)
-                updateNotification()
+                val current = settings.config.value
+                settings.update(current.copy(enabled = !current.enabled))
             }
             ACTION_ATTACH_SESSION -> {
                 val sessionId = intent?.getIntExtra(EXTRA_SESSION_ID, -1) ?: -1
                 val pkgName = intent?.getStringExtra(EXTRA_PACKAGE_NAME)
-                if (sessionId >= 0) {
-                    Log.i(TAG, "Attaching audio session: $sessionId for package: $pkgName")
-                    dspEngine.attachSession(sessionId)
+                if (sessionId > 0) {
+                    Log.i(TAG, "Attaching audio session via tracker: $sessionId for package: $pkgName")
+                    AudioSessionTracker.getInstance(applicationContext).onBroadcastSessionOpened(sessionId, pkgName)
+                } else if (sessionId == 0) {
+                    dspEngine.reconcileSessions(
+                        AudioSessionTracker.getInstance(applicationContext).activeSessions.value
+                            .map { it.sessionId }.filter { it > 0 }.toSet()
+                    )
                 }
             }
             ACTION_DETACH_SESSION -> {
                 val sessionId = intent?.getIntExtra(EXTRA_SESSION_ID, -1) ?: -1
-                if (sessionId >= 0) {
-                    Log.i(TAG, "Detaching audio session: $sessionId")
-                    dspEngine.detachSession(sessionId)
+                if (sessionId > 0) {
+                    Log.i(TAG, "Detaching audio session via tracker: $sessionId")
+                    AudioSessionTracker.getInstance(applicationContext).onBroadcastSessionClosed(sessionId, null)
                 }
             }
         }
@@ -167,8 +187,9 @@ class EqualizerService : Service() {
 
     override fun onDestroy() {
         Log.i(TAG, "EqualizerService destroying...")
-        instance = null
+        instance.value = null
         AudioSessionTracker.getInstance(applicationContext).stopPolling()
+        ShizukuHelper.unbindUserService()
         serviceScope.cancel()
         audioDeviceManager.stopMonitoring()
         dspEngine.releaseAll()
@@ -197,12 +218,7 @@ class EqualizerService : Service() {
             // Start AudioSessionTracker polling for dumpsys audio sessions
             AudioSessionTracker.getInstance(applicationContext).startPolling()
 
-            // Attempt to attach to global mix (session 0) by default
-            try {
-                dspEngine.attachSession(0)
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not attach to global session 0: ${e.message}")
-            }
+            observeActiveAudioSessions()
         }
     }
 
@@ -210,38 +226,18 @@ class EqualizerService : Service() {
         Log.i(TAG, "Stopping EqualizerService...")
         isForegroundStarted = false
         AudioSessionTracker.getInstance(applicationContext).stopPolling()
+        ShizukuHelper.unbindUserService()
         dspEngine.releaseAll()
         audioDeviceManager.stopMonitoring()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
-        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private fun observeActiveAudioSessions() {
-        serviceScope.launch {
+        serviceScope.launch(Dispatchers.Default) {
             AudioSessionTracker.getInstance(applicationContext).activeSessions.collect { sessions ->
-                val currentSessionIds = sessions.map { it.sessionId }.toSet()
-                val attachedSessionIds = dspEngine.activeSessionIds.value
-
-                // Attach newly discovered sessions
-                for (session in sessions) {
-                    if (session.sessionId > 0 && !dspEngine.hasSession(session.sessionId)) {
-                        Log.i(TAG, "AudioSessionTracker detected new session ${session.sessionId} (${session.packageName}), attaching...")
-                        dspEngine.attachSession(session.sessionId)
-                    }
-                }
-
-                // Detach closed sessions (keep session 0 if attached)
-                for (attachedId in attachedSessionIds) {
-                    if (attachedId != 0 && attachedId !in currentSessionIds) {
-                        Log.i(TAG, "AudioSessionTracker: session $attachedId ended, detaching...")
-                        dspEngine.detachSession(attachedId)
-                    }
-                }
+                val ids = sessions.mapNotNull { it.sessionId.takeIf { id -> id > 0 } }.toSet()
+                dspEngine.reconcileSessions(ids)
             }
         }
     }
@@ -271,14 +267,13 @@ class EqualizerService : Service() {
         val isEnabled = dspEngine.isEngineEnabled.value
         val deviceName = audioDeviceManager.currentDeviceName.value
         val sessionCount = dspEngine.activeSessionIds.value.size
-        val bandCount = dspEngine.bands.value.size
 
-        val title = "PavlikEQ Audio Engine"
-        val statusText = if (isEnabled) {
-            "Active • $deviceName • $bandCount Bands" +
-                    if (sessionCount > 0) " ($sessionCount stream${if (sessionCount > 1) "s" else ""})" else ""
-        } else {
-            "Paused • $deviceName"
+
+        val title = "PavlikEQ"
+        val statusText = when {
+            !isEnabled -> "Обработка выключена"
+            sessionCount == 0 -> "Ожидание аудиосеанса"
+            else -> "Обработка включена · $deviceName"
         }
 
         // PendingIntent to launch main application activity
@@ -302,7 +297,7 @@ class EqualizerService : Service() {
             toggleIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val toggleTitle = if (isEnabled) "Pause" else "Enable"
+        val toggleTitle = if (isEnabled) "Выключить" else "Включить"
 
         // Stop Service Action
         val stopIntent = Intent(this, EqualizerService::class.java).apply {
@@ -325,7 +320,7 @@ class EqualizerService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(android.R.drawable.ic_media_play, toggleTitle, togglePendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Остановить", stopPendingIntent)
             .build()
     }
 }

@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="PavlikEQ architecture and data-flow diagram">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#FF864B" />
+    </marker>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B4B5AB" />
+    </marker>
+    <style>
+      .title { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; fill: #F5F2E9; }
+      .sub { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #B4B5AB; }
+      .label { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 700; fill: #FF864B; letter-spacing: 1.4px; }
+      .edgeLabel { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #B4B5AB; }
+      .box { fill: #232421; stroke: #363733; stroke-width: 1.5; }
+      .boxAccent { fill: #232421; stroke: #FF864B; stroke-width: 1.6; }
+      .boxSink { fill: #1B1C19; stroke: #50534A; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect x="0" y="0" width="1120" height="420" rx="16" fill="#171816" stroke="#363733" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="36" y="40" class="label">ARCHITECTURE · DATA FLOW</text>
+  <text x="36" y="64" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#B4B5AB">Single-module Android app using built-in DynamicsProcessing (no native PCM capture)</text>
+
+  <!-- Row 1: Session Interception -->
+  <text x="36" y="102" class="label" opacity="0.85">SESSION DISCOVERY</text>
+
+  <rect x="36" y="114" width="218" height="58" rx="12" class="box" />
+  <text x="52" y="138" class="title">AudioSessionReceiver</text>
+  <text x="52" y="156" class="sub">OPEN / CLOSE broadcasts</text>
+
+  <rect x="36" y="182" width="218" height="58" rx="12" class="box" />
+  <text x="52" y="206" class="title">AudioPlaybackCallback</text>
+  <text x="52" y="224" class="sub">adaptive wake-up trigger</text>
+
+  <rect x="36" y="250" width="218" height="72" rx="12" class="box" />
+  <text x="52" y="274" class="title">ShizukuHelper</text>
+  <text x="52" y="292" class="sub">UserService → newProcess</text>
+  <text x="52" y="308" class="sub">→ direct DUMP → fallback 0</text>
+
+  <!-- Tracker & Registry -->
+  <rect x="314" y="150" width="212" height="106" rx="12" class="box" />
+  <text x="330" y="176" class="title">AudioSessionTracker</text>
+  <text x="330" y="196" class="sub">DumpParser (Android 11–14)</text>
+  <text x="330" y="214" class="sub">SessionRegistry hysteresis</text>
+  <text x="330" y="232" class="sub">3 misses + 6 s TTL</text>
+
+  <!-- Routing & Store (Bottom row) -->
+  <rect x="314" y="296" width="212" height="84" rx="12" class="box" />
+  <text x="330" y="322" class="title">AudioDeviceManager</text>
+  <text x="330" y="342" class="sub">AudioRouteResolver</text>
+  <text x="330" y="360" class="sub">API 31+ active media route</text>
+
+  <!-- Service (Center-Right) -->
+  <rect x="594" y="150" width="216" height="106" rx="12" class="boxAccent" />
+  <text x="610" y="176" class="title">EqualizerService</text>
+  <text x="610" y="196" class="sub">foregroundServiceType:</text>
+  <text x="610" y="214" class="sub">mediaPlayback · conflate</text>
+  <text x="610" y="232" class="sub">20 ms update coalescing</text>
+
+  <!-- ConfigStore -->
+  <rect x="594" y="296" width="216" height="84" rx="12" class="box" />
+  <text x="610" y="322" class="title">ConfigStore &amp; Codec</text>
+  <text x="610" y="342" class="sub">device/&lt;profileKey&gt; JSON</text>
+  <text x="610" y="360" class="sub">async IO · 120 ms debounce</text>
+
+  <!-- DSP Engine -->
+  <rect x="870" y="150" width="214" height="106" rx="12" class="boxAccent" />
+  <text x="886" y="176" class="title">DynamicsProcessing</text>
+  <text x="886" y="196" class="sub">32-band pre-EQ + Limiter</text>
+  <text x="886" y="214" class="sub">atomic session reconcile</text>
+  <text x="886" y="232" class="sub">DspRecoveryPolicy backoff</text>
+
+  <!-- AudioFlinger Sink -->
+  <rect x="870" y="54" width="214" height="58" rx="12" class="boxSink" />
+  <text x="886" y="78" class="title">Android AudioFlinger</text>
+  <text x="886" y="96" class="sub">HAL / system audio output</text>
+
+  <!-- Compose UI (Bottom Right) -->
+  <rect x="870" y="296" width="214" height="84" rx="12" class="box" />
+  <text x="886" y="322" class="title">Jetpack Compose UI</text>
+  <text x="886" y="342" class="sub">EqualizerViewModel</text>
+  <text x="886" y="360" class="sub">EQ · AutoEQ · Visualizer</text>
+
+  <!-- Connectors -->
+  <g fill="none" stroke-width="1.8">
+    <!-- Interception -> Tracker -->
+    <path d="M 254 143 L 284 143 L 284 182 L 310 182" stroke="#B4B5AB" marker-end="url(#arrowMuted)" />
+    <path d="M 254 211 L 310 211" stroke="#B4B5AB" marker-end="url(#arrowMuted)" />
+    <path d="M 254 286 L 284 286 L 284 232 L 310 232" stroke="#B4B5AB" marker-end="url(#arrowMuted)" />
+
+    <!-- Tracker -> Service -->
+    <path d="M 526 203 L 590 203" stroke="#FF864B" marker-end="url(#arrow)" />
+    <text x="531" y="193" class="edgeLabel">StateFlow</text>
+
+    <!-- DeviceManager -> ConfigStore -->
+    <path d="M 526 338 L 590 338" stroke="#B4B5AB" marker-end="url(#arrowMuted)" />
+    <text x="532" y="328" class="edgeLabel">route</text>
+
+    <!-- ConfigStore -> Service -->
+    <path d="M 702 296 L 702 260" stroke="#FF864B" marker-end="url(#arrow)" />
+    <text x="710" y="281" class="edgeLabel">EqConfig</text>
+
+    <!-- UI <-> ConfigStore -->
+    <path d="M 870 338 L 814 338" stroke="#FF864B" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+    <text x="818" y="328" class="edgeLabel">State</text>
+
+    <!-- Service -> DSP -->
+    <path d="M 810 203 L 866 203" stroke="#FF864B" marker-end="url(#arrow)" />
+    <text x="816" y="193" class="edgeLabel">apply</text>
+
+    <!-- DSP -> AudioFlinger -->
+    <path d="M 977 150 L 977 116" stroke="#FF864B" marker-end="url(#arrow)" />
+    <text x="986" y="137" class="edgeLabel">AudioEffect</text>
+  </g>
+</svg>

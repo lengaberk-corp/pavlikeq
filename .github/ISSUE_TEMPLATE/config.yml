@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Compatibility & Beta Testing Notes
+    url: https://github.com/lengaberk-corp/pavlikeq/blob/master/COMPATIBILITY.md
+    about: Check supported Android versions, interception modes, and known limitations.
+  - name: Documentation & FAQ
+    url: https://github.com/lengaberk-corp/pavlikeq/blob/master/docs/FAQ.md
+    about: Common questions about Shizuku, permissions, headroom, and response modes.

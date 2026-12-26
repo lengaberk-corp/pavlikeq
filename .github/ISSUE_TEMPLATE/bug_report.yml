@@ -1,0 +1,70 @@
+name: Bug report
+description: Report a crash, audio glitch, session detection issue, or unexpected behavior.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please provide exact device and audio route details so we can reproduce it.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open PavlikEQ and enable processing
+        2. Start playback in <player>
+        3. Switch output / change preset / ...
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: PavlikEQ version / commit
+      placeholder: "e.g., 1.0.0 (commit abc1234)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: "e.g., Pixel 8 · Android 14 (API 34) / Galaxy S23 · One UI 6.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: interception_mode
+    attributes:
+      label: Session discovery mode
+      options:
+        - Standard broadcasts only
+        - Shizuku (UserService / fallback)
+        - Direct ADB DUMP permission
+        - Global mix fallback (session 0)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: audio_route
+    attributes:
+      label: Audio output route
+      options:
+        - Speaker
+        - Wired headphones
+        - USB DAC / headset
+        - Bluetooth A2DP
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (optional)
+      description: "Output of `adb logcat` filtered for `DynamicsProcessingEng`, `EqualizerService`, `AudioSessionTracker`, or `ShizukuDumpService` (remove any personal info)."
+      render: shell

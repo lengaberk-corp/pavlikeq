@@ -1,31 +1,138 @@
 package com.pavlikeq.equalizer.interception
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.IBinder
 import android.util.Log
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 
 /**
  * Helper class for interacting with the Shizuku framework and executing system dumps.
  *
- * Provides permission checking, binder lifecycle state tracking, Shizuku permission requesting,
- * and robust execution of `dumpsys media.audio_flinger` either via Shizuku's elevated shell
- * or local app runtime fallback.
+ * Transport priority:
+ * 1. Official `Shizuku.UserService` ([IShizukuDumpService]) — persistent privileged service
+ *    avoiding private API reflection.
+ * 2. Legacy `Shizuku.newProcess` reflection fallback — kept until UserService is verified
+ *    across target devices.
+ * 3. Local `Runtime.exec("dumpsys media.audio_flinger")` when `android.permission.DUMP`
+ *    is granted directly (ADB/root).
  */
 object ShizukuHelper {
+
+    enum class DumpTransport {
+        NONE,
+        USER_SERVICE,
+        REFLECTION_FALLBACK,
+        LOCAL_RUNTIME
+    }
 
     private const val TAG = "ShizukuHelper"
     const val SHIZUKU_REQUEST_CODE = 4101
     private const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
-    private const val DUMP_TIMEOUT_MS = 3500L
+    private const val DUMP_TIMEOUT_MS = 3_500L
+    private const val BIND_TIMEOUT_MS = 2_500L
+    private const val USER_SERVICE_VERSION = 1
+    private const val USER_SERVICE_SUFFIX = "dump"
+    private const val USER_SERVICE_RETRY_COOLDOWN_MS = 30_000L
+
+    private val bindMutex = Mutex()
+    @Volatile
+    private var dumpService: IShizukuDumpService? = null
+    @Volatile
+    private var pendingConnection: CompletableDeferred<IShizukuDumpService?>? = null
+    @Volatile
+    private var boundArgs: Shizuku.UserServiceArgs? = null
+    @Volatile
+    private var userServiceBackoffUntilMs = 0L
+
+    private val _activeTransport = MutableStateFlow(DumpTransport.NONE)
+    val activeTransport: StateFlow<DumpTransport> = _activeTransport.asStateFlow()
+
+    // Cache reflective method lookup once to avoid repeated reflection overhead on fallback.
+    private val newProcessMethod by lazy {
+        runCatching {
+            Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            ).apply { isAccessible = true }
+        }.getOrNull()
+    }
+
+    private val userServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val stub = if (service != null && service.pingBinder()) {
+                IShizukuDumpService.Stub.asInterface(service)
+            } else {
+                null
+            }
+            dumpService = stub
+            if (stub != null) {
+                userServiceBackoffUntilMs = 0L
+                Log.i(TAG, "Shizuku UserService connected")
+            }
+            pendingConnection?.complete(stub)
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            Log.w(TAG, "Shizuku UserService disconnected")
+            dumpService = null
+            if (_activeTransport.value == DumpTransport.USER_SERVICE) {
+                _activeTransport.value = DumpTransport.NONE
+            }
+            pendingConnection?.complete(null)
+        }
+    }
+
+    private val internalBinderDeadListener = Shizuku.OnBinderDeadListener {
+        Log.w(TAG, "Shizuku binder died; clearing cached UserService")
+        dumpService = null
+        boundArgs = null
+        userServiceBackoffUntilMs = 0L
+        _activeTransport.value = DumpTransport.NONE
+        pendingConnection?.complete(null)
+    }
+
+    private val internalPermissionListener =
+        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == SHIZUKU_REQUEST_CODE && grantResult != PackageManager.PERMISSION_GRANTED) {
+                Log.w(TAG, "Shizuku permission revoked/denied; clearing UserService")
+                dumpService = null
+                _activeTransport.value = DumpTransport.NONE
+            }
+        }
+
+    @Volatile
+    private var internalListenersRegistered = false
+
+    private fun ensureInternalListeners() {
+        if (internalListenersRegistered) return
+        synchronized(this) {
+            if (internalListenersRegistered) return
+            try {
+                Shizuku.addBinderDeadListener(internalBinderDeadListener)
+                Shizuku.addRequestPermissionResultListener(internalPermissionListener)
+                internalListenersRegistered = true
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to register internal Shizuku listeners", e)
+            }
+        }
+    }
 
     /**
      * Checks if the Shizuku standalone manager app is installed on this device.
@@ -73,10 +180,6 @@ object ShizukuHelper {
 
     /**
      * Checks whether the application has permission to dump audio flinger state.
-     *
-     * Returns true if either:
-     * 1. `android.permission.DUMP` is granted directly to the app (e.g. via ADB or root), OR
-     * 2. Shizuku is running and permission is granted to this app.
      */
     fun hasDumpPermission(context: Context): Boolean {
         val hasDirectDump = ContextCompat.checkSelfPermission(
@@ -84,17 +187,13 @@ object ShizukuHelper {
             Manifest.permission.DUMP
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (hasDirectDump) {
-            return true
-        }
+        if (hasDirectDump) return true
 
         return isShizukuRunning() && isShizukuPermissionGranted()
     }
 
     /**
      * Requests Shizuku authorization from the user if Shizuku is active but permission is missing.
-     *
-     * @return True if permission request dialog was dispatched, false otherwise.
      */
     fun requestDumpViaShizuku(): Boolean {
         if (!isShizukuRunning()) {
@@ -117,23 +216,50 @@ object ShizukuHelper {
     }
 
     /**
+     * Unbinds the persistent Shizuku UserService when the equalizer service stops.
+     */
+    fun unbindUserService() {
+        val args = boundArgs ?: return
+        boundArgs = null
+        dumpService = null
+        if (_activeTransport.value == DumpTransport.USER_SERVICE) {
+            _activeTransport.value = DumpTransport.NONE
+        }
+        try {
+            if (isShizukuRunning()) {
+                Shizuku.unbindUserService(args, userServiceConnection, true)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to unbind Shizuku UserService", e)
+        }
+    }
+
+    /**
      * Executes `dumpsys media.audio_flinger` and returns the command output.
-     *
-     * Attempts execution via Shizuku elevated process first, and falls back to
-     * standard local runtime process if direct DUMP permission is granted.
-     *
-     * @return Output string of `dumpsys media.audio_flinger`, or null if execution failed.
      */
     suspend fun executeAudioFlingerDump(context: Context): String? = withContext(Dispatchers.IO) {
-        // Attempt 1: Execute via Shizuku if running and authorized
+        ensureInternalListeners()
+
+        // Attempt 1 & 2: Shizuku (UserService primary, legacy reflection fallback)
         if (isShizukuRunning() && isShizukuPermissionGranted()) {
-            val shizukuOutput = executeViaShizuku()
+            val userServiceOutput = executeViaUserService(context.applicationContext)
+            if (!userServiceOutput.isNullOrBlank()) {
+                _activeTransport.value = DumpTransport.USER_SERVICE
+                return@withContext userServiceOutput
+            }
+
+            // Keep legacy reflection fallback intact until UserService is verified on physical devices.
+            val shizukuOutput = executeViaShizukuReflection()
             if (!shizukuOutput.isNullOrBlank()) {
+                _activeTransport.value = DumpTransport.REFLECTION_FALLBACK
                 return@withContext shizukuOutput
             }
+        } else {
+            // Permission lost or Shizuku stopped: clear stale binder immediately.
+            dumpService = null
         }
 
-        // Attempt 2: Local Runtime fallback if app has DUMP permission directly
+        // Attempt 3: Local Runtime fallback if app has DUMP permission directly
         val hasDirectDump = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.DUMP
@@ -142,33 +268,92 @@ object ShizukuHelper {
         if (hasDirectDump) {
             val runtimeOutput = executeViaRuntime()
             if (!runtimeOutput.isNullOrBlank()) {
+                _activeTransport.value = DumpTransport.LOCAL_RUNTIME
                 return@withContext runtimeOutput
             }
         }
 
+        _activeTransport.value = DumpTransport.NONE
         null
     }
 
-    /**
-     * Executes dumpsys media.audio_flinger using Shizuku's remote process via reflection.
-     */
-    private suspend fun executeViaShizuku(): String? = withTimeoutOrNull(DUMP_TIMEOUT_MS) {
-        try {
-            val newProcessMethod = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java
+    private suspend fun executeViaUserService(appContext: Context): String? {
+        val service = getOrBindUserService(appContext) ?: return null
+        return withTimeoutOrNull(DUMP_TIMEOUT_MS) {
+            try {
+                service.dumpAudioFlinger()
+            } catch (e: Exception) {
+                Log.w(TAG, "Shizuku UserService dump failed; clearing binder", e)
+                dumpService = null
+                userServiceBackoffUntilMs = System.currentTimeMillis() + USER_SERVICE_RETRY_COOLDOWN_MS
+                null
+            }
+        }
+    }
+
+    private suspend fun getOrBindUserService(appContext: Context): IShizukuDumpService? {
+        dumpService?.let { existing ->
+            if (runCatching { existing.asBinder().pingBinder() }.getOrDefault(false)) {
+                return existing
+            }
+            dumpService = null
+        }
+
+        if (System.currentTimeMillis() < userServiceBackoffUntilMs) {
+            return null
+        }
+
+        return bindMutex.withLock {
+            dumpService?.let { existing ->
+                if (runCatching { existing.asBinder().pingBinder() }.getOrDefault(false)) {
+                    return@withLock existing
+                }
+                dumpService = null
+            }
+            if (System.currentTimeMillis() < userServiceBackoffUntilMs) {
+                return@withLock null
+            }
+
+            val deferred = CompletableDeferred<IShizukuDumpService?>()
+            pendingConnection = deferred
+            val args = Shizuku.UserServiceArgs(
+                ComponentName(appContext.packageName, ShizukuDumpService::class.java.name)
             )
-            newProcessMethod.isAccessible = true
+                .daemon(false)
+                .processNameSuffix(USER_SERVICE_SUFFIX)
+                .version(USER_SERVICE_VERSION)
+            boundArgs = args
 
+            try {
+                Shizuku.bindUserService(args, userServiceConnection)
+            } catch (e: Exception) {
+                Log.w(TAG, "Shizuku.bindUserService failed; falling back", e)
+                pendingConnection = null
+                userServiceBackoffUntilMs = System.currentTimeMillis() + USER_SERVICE_RETRY_COOLDOWN_MS
+                return@withLock null
+            }
+
+            val connected = withTimeoutOrNull(BIND_TIMEOUT_MS) { deferred.await() }
+            pendingConnection = null
+            if (connected == null) {
+                userServiceBackoffUntilMs = System.currentTimeMillis() + USER_SERVICE_RETRY_COOLDOWN_MS
+            }
+            connected
+        }
+    }
+
+    /**
+     * Legacy fallback: executes dumpsys media.audio_flinger using Shizuku's private newProcess API.
+     */
+    private suspend fun executeViaShizukuReflection(): String? = withTimeoutOrNull(DUMP_TIMEOUT_MS) {
+        val method = newProcessMethod ?: return@withTimeoutOrNull null
+        try {
             val command = arrayOf("dumpsys", "media.audio_flinger")
-            val process = newProcessMethod.invoke(null, command, null, null) as? Process
+            val process = method.invoke(null, command, null, null) as? Process
                 ?: return@withTimeoutOrNull null
-
             readProcessOutput(process)
         } catch (e: Exception) {
-            Log.e(TAG, "Execution via Shizuku failed", e)
+            Log.e(TAG, "Execution via Shizuku reflection fallback failed", e)
             null
         }
     }
@@ -192,7 +377,7 @@ object ShizukuHelper {
     private fun readProcessOutput(process: Process): String {
         return try {
             process.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
-                val sb = StringBuilder()
+                val sb = StringBuilder(16 * 1024)
                 val buffer = CharArray(4096)
                 var bytesRead: Int
                 while (reader.read(buffer).also { bytesRead = it } != -1) {
@@ -216,6 +401,7 @@ object ShizukuHelper {
         onBinderDead: Shizuku.OnBinderDeadListener? = null,
         onPermissionResult: Shizuku.OnRequestPermissionResultListener? = null
     ) {
+        ensureInternalListeners()
         onBinderReceived?.let { Shizuku.addBinderReceivedListenerSticky(it) }
         onBinderDead?.let { Shizuku.addBinderDeadListener(it) }
         onPermissionResult?.let { Shizuku.addRequestPermissionResultListener(it) }

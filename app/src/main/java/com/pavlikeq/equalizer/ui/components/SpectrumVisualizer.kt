@@ -1,283 +1,128 @@
 package com.pavlikeq.equalizer.ui.components
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
 import android.media.audiofx.Visualizer
 import android.util.Log
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import com.pavlikeq.equalizer.ui.theme.ElectricBlue
-import com.pavlikeq.equalizer.ui.theme.NeonCyan
-import com.pavlikeq.equalizer.ui.theme.NeonPurple
-import com.pavlikeq.equalizer.ui.theme.NeonTeal
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlin.math.hypot
-import kotlin.math.sin
+import androidx.lifecycle.repeatOnLifecycle
+import com.pavlikeq.equalizer.dsp.FrequencyBands
+import com.pavlikeq.equalizer.dsp.readWaveform
+import com.pavlikeq.equalizer.dsp.smoothLevels
+import com.pavlikeq.equalizer.ui.theme.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 
-private const val TAG = "SpectrumVisualizer"
-private const val DEFAULT_BAR_COUNT = 36
+internal enum class PlaybackMode(val title: String) {
+    RESPONSE("АЧХ"), SPECTRUM("Спектр"), WAVE("Волна"), ORBIT("Орбита")
+}
 
-/**
- * Real-time FFT spectrum visualizer component using Jetpack Compose Canvas.
- *
- * Integrates safely with Android's [Visualizer] on audio session 0 (or a specific session ID),
- * checking for [Manifest.permission.RECORD_AUDIO] permission and managing lifecycle properly.
- * Renders smooth animated vertical frequency bars with gradient fills and peak indicators.
- */
+internal const val SPECTRUM_START_HZ = 50f
+
+internal class PlaybackState(count: Int) {
+    var levels by mutableStateOf(FloatArray(count))
+    val silent by derivedStateOf { levels.all { it == 0f } }
+    var failed by mutableStateOf(false)
+    var attempt by mutableIntStateOf(0)
+}
+
+// Own the capture above the dialog so expanding the panel doesn't restart the audio effect.
 @Composable
-fun SpectrumVisualizer(
-    modifier: Modifier = Modifier,
-    audioSessionId: Int = 0,
-    barCount: Int = DEFAULT_BAR_COUNT,
-    height: Dp = 220.dp,
-    barColorGradient: List<Color> = listOf(
-        NeonCyan.copy(alpha = 0.5f),
-        ElectricBlue.copy(alpha = 0.35f),
-        NeonPurple.copy(alpha = 0.15f)
-    ),
-    isEngineEnabled: Boolean = true,
-    alpha: Float = 0.45f
-) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
+internal fun rememberPlayback(mode: PlaybackMode): PlaybackState {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val wave = mode == PlaybackMode.WAVE
+    val overlay = mode == PlaybackMode.RESPONSE
+    val count = if (wave) 192 else 56
+    val state = remember(wave, overlay) { PlaybackState(count) }
 
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    var magnitudes by remember { mutableStateOf(FloatArray(barCount)) }
-    var peakLevels by remember { mutableStateOf(FloatArray(barCount)) }
-
-    // Fallback animation phase for idle/unpermitted state
-    val infiniteTransition = rememberInfiniteTransition(label = "simulated_fft")
-    val pulsePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 6.28318f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_phase"
-    )
-
-    // Visualizer Lifecycle management
-    DisposableEffect(audioSessionId, hasPermission, lifecycleOwner) {
-        var visualizer: Visualizer? = null
-
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasPermission = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        if (hasPermission && isEngineEnabled) {
+    LaunchedEffect(lifecycle, state, state.attempt) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            state.failed = false
+            state.levels = FloatArray(count)
             try {
-                val range = Visualizer.getCaptureSizeRange()
-                val captureSize = range[1].coerceAtMost(512)
-
-                visualizer = Visualizer(audioSessionId).apply {
-                    setCaptureSize(captureSize)
-                    setDataCaptureListener(
-                        object : Visualizer.OnDataCaptureListener {
-                            override fun onWaveFormDataCapture(
-                                v: Visualizer?,
-                                waveform: ByteArray?,
-                                samplingRate: Int
-                            ) {
-                                // No-op, we use FFT
-                            }
-
-                            override fun onFftDataCapture(
-                                v: Visualizer?,
-                                fft: ByteArray?,
-                                samplingRate: Int
-                            ) {
-                                if (fft == null || fft.isEmpty()) return
-                                processFft(fft, barCount) { newMags ->
-                                    magnitudes = newMags
-                                }
-                            }
-                        },
-                        Visualizer.getMaxCaptureRate() / 2, // 30 updates/sec
-                        false,
-                        true
-                    )
-                    enabled = true
+                coroutineScope {
+                    val frames = Channel<FloatArray>(Channel.CONFLATED)
+                    launch(Dispatchers.Default) {
+                        capturePlayback(wave, overlay, count) { frames.trySend(it) }
+                    }
+                    val current = FloatArray(count)
+                    while (isActive) {
+                        // Sleep between tracks. Only request display frames while there is a signal.
+                        var target = frames.receive()
+                        var last = withFrameNanos { it }
+                        do {
+                            val now = withFrameNanos { it }
+                            target = frames.tryReceive().getOrNull() ?: target
+                            val seconds = ((now - last) / 1e9f).coerceIn(0f, .033f)
+                            last = now
+                            smoothLevels(current, target, seconds, wave)
+                            state.levels = current.copyOf()
+                        } while (!state.silent || target.any { it != 0f })
+                    }
                 }
-                Log.d(TAG, "Visualizer initialized successfully on session $audioSessionId")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Could not initialize native Visualizer: ${e.message}")
-                visualizer = null
-            }
-        }
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            try {
-                visualizer?.enabled = false
-                visualizer?.release()
-                Log.d(TAG, "Visualizer released cleanly")
-            } catch (e: Exception) {
-                Log.w(TAG, "Error releasing Visualizer: ${e.message}")
+                Log.w("SpectrumVisualizer", "Playback capture failed", e)
+                state.failed = true
             }
         }
     }
+    return state
+}
 
-    // Decay animation coroutine for smooth audio meter falloff
-    LaunchedEffect(barCount) {
-        while (isActive) {
-            delay(33) // ~30 fps decay
-            val updatedPeaks = peakLevels.clone()
-            for (i in updatedPeaks.indices) {
-                val currentMag = magnitudes.getOrElse(i) { 0f }
-                if (currentMag > updatedPeaks[i]) {
-                    updatedPeaks[i] = currentMag
-                } else {
-                    updatedPeaks[i] = (updatedPeaks[i] * 0.92f).coerceAtLeast(0f)
-                }
+@Composable
+internal fun SpectrumVisualizer(mode: PlaybackMode, state: PlaybackState, modifier: Modifier) {
+    val overlay = mode == PlaybackMode.RESPONSE
+    Box(modifier, contentAlignment = Alignment.Center) {
+        when {
+            state.failed -> TextButton(onClick = { state.attempt++ }) {
+                Text("Нет доступа к звуку · Повторить", color = if (overlay) Rust else Signal)
             }
-            peakLevels = updatedPeaks
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val totalWidth = size.width
-            val totalHeight = size.height
-            if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
-
-            val barSpacing = 3.dp.toPx()
-            val totalSpacing = barSpacing * (barCount - 1)
-            val barWidth = ((totalWidth - totalSpacing) / barCount).coerceAtLeast(1.dp.toPx())
-
-            val isSimulated = !hasPermission || !isEngineEnabled || magnitudes.all { it < 0.01f }
-
-            for (i in 0 until barCount) {
-                val x = i * (barWidth + barSpacing)
-
-                val magnitude = if (isSimulated && isEngineEnabled) {
-                    // Subtle ambient breathing wave when audio is idle
-                    val wave = (sin(pulsePhase + (i * 0.25f)) + 1f) / 2f
-                    0.05f + (wave * 0.12f)
-                } else if (!isEngineEnabled) {
-                    0.02f
-                } else {
-                    magnitudes.getOrElse(i) { 0f }.coerceIn(0.02f, 1f)
-                }
-
-                val barHeight = (magnitude * (totalHeight * 0.85f)).coerceAtLeast(3.dp.toPx())
-                val y = totalHeight - barHeight
-
-                val gradient = Brush.verticalGradient(
-                    colors = barColorGradient.map { it.copy(alpha = it.alpha * alpha) },
-                    startY = y,
-                    endY = totalHeight
-                )
-
-                // Draw Vertical Bar
-                drawRoundRect(
-                    brush = gradient,
-                    topLeft = Offset(x, y),
-                    size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-
-                // Draw Peak Hold Dot
-                val peak = peakLevels.getOrElse(i) { 0f }.coerceIn(0f, 1f)
-                if (peak > 0.05f && isEngineEnabled && !isSimulated) {
-                    val peakY = totalHeight - (peak * (totalHeight * 0.85f)) - 3.dp.toPx()
-                    drawRoundRect(
-                        color = NeonTeal.copy(alpha = 0.8f * alpha),
-                        topLeft = Offset(x, peakY.coerceAtLeast(0f)),
-                        size = Size(barWidth, 2.dp.toPx()),
-                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
-                    )
+            !overlay && state.silent -> Text("Ожидание звука", color = Muted, fontSize = 13.sp)
+            else -> Canvas(Modifier.fillMaxSize()) {
+                when (mode) {
+                    PlaybackMode.RESPONSE -> drawBars(state.levels, overlay = true)
+                    PlaybackMode.SPECTRUM -> drawBars(state.levels)
+                    PlaybackMode.WAVE -> drawWave(state.levels)
+                    PlaybackMode.ORBIT -> drawOrbit(state.levels)
                 }
             }
         }
     }
 }
 
-/**
- * Parses raw FFT bytes from Android's Visualizer into normalized logarithmic frequency magnitudes.
- */
-private inline fun processFft(
-    fft: ByteArray,
-    barCount: Int,
-    onResult: (FloatArray) -> Unit
+private suspend fun capturePlayback(
+    wave: Boolean, overlay: Boolean, count: Int, publish: (FloatArray) -> Unit
 ) {
-    val n = fft.size
-    val magnitudes = FloatArray(barCount)
-    if (n < 4) return
-
-    // Group FFT bins into barCount logarithmic buckets
-    val halfN = (n / 2)
-    val binsPerBar = (halfN / barCount).coerceAtLeast(1)
-
-    for (bar in 0 until barCount) {
-        var sum = 0.0
-        val startBin = (bar * binsPerBar).coerceIn(1, halfN - 1)
-        val endBin = ((bar + 1) * binsPerBar).coerceIn(startBin + 1, halfN)
-
-        for (k in startBin until endBin) {
-            val rIndex = 2 * k
-            val iIndex = 2 * k + 1
-            if (iIndex < n) {
-                val r = fft[rIndex].toDouble()
-                val i = fft[iIndex].toDouble()
-                sum += hypot(r, i)
-            }
+    // Session 0 is the playback mix. Never open a microphone or change the DSP sessions.
+    val capture = Visualizer(0)
+    try {
+        val size = Visualizer.getCaptureSizeRange().last()
+        check(capture.setCaptureSize(size) == Visualizer.SUCCESS)
+        check(capture.setEnabled(true) == Visualizer.SUCCESS)
+        val data = ByteArray(size)
+        val bands = FrequencyBands(size, capture.samplingRate / 1000f, count,
+            if (overlay) 20f else SPECTRUM_START_HZ)
+        val target = FloatArray(count)
+        var idle = true
+        while (currentCoroutineContext().isActive) {
+            val result = if (wave) capture.getWaveForm(data) else capture.getFft(data)
+            check(result == Visualizer.SUCCESS) { "Capture returned $result" }
+            if (wave) readWaveform(data, target) else bands.read(data, target)
+            val silent = target.all { it == 0f }
+            if (!idle || !silent) publish(target.copyOf())
+            idle = silent
+            delay(if (idle) 65L else 20L)
         }
-
-        val avg = sum / (endBin - startBin)
-        // Normalize FFT magnitude: standard range of byte is [-128, 127], hypot reaches ~180
-        val normalized = (avg / 90.0).toFloat().coerceIn(0f, 1f)
-        magnitudes[bar] = normalized
+    } finally {
+        capture.release()
     }
-
-    onResult(magnitudes)
 }

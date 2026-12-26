@@ -12,14 +12,13 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import com.pavlikeq.equalizer.interception.ShizukuHelper
 import com.pavlikeq.equalizer.service.EqualizerService
-import com.pavlikeq.equalizer.ui.poweramp.PowerampEqScreen
 import com.pavlikeq.equalizer.ui.theme.PavlikEqTheme
 import rikka.shizuku.Shizuku
 
 /**
  * Main entry-point activity for PavlikEQ.
  *
- * Manages runtime permissions (RECORD_AUDIO and POST_NOTIFICATIONS on Android 13+),
+ * Manages runtime permissions (POST_NOTIFICATIONS on Android 13+),
  * attaches Shizuku lifecycle listeners, initializes [EqualizerService],
  * and sets up the modern Material 3 Compose UI layer.
  */
@@ -34,12 +33,11 @@ class MainActivity : ComponentActivity() {
     private val permissionRequestLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val recordAudioGranted = results[Manifest.permission.RECORD_AUDIO] ?: false
         val postNotificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             results[Manifest.permission.POST_NOTIFICATIONS] ?: false
         } else true
 
-        Log.i(TAG, "Permissions result: RECORD_AUDIO=$recordAudioGranted, POST_NOTIFICATIONS=$postNotificationsGranted")
+        Log.i(TAG, "Permissions result: POST_NOTIFICATIONS=$postNotificationsGranted")
         viewModel.refreshPermissions()
     }
 
@@ -65,7 +63,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "MainActivity onCreate")
 
-        // Start Equalizer Foreground Service
+        window.statusBarColor = 0xFF171816.toInt()
+        window.navigationBarColor = 0xFF232421.toInt()
         EqualizerService.start(this)
 
         // Request runtime permissions if missing
@@ -80,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PavlikEqTheme {
-                PowerampEqScreen(viewModel = viewModel)
+                EqualizerScreen(viewModel = viewModel)
             }
         }
     }
@@ -101,12 +100,6 @@ class MainActivity : ComponentActivity() {
 
     private fun requestAppPermissions() {
         val permissionsToRequest = mutableListOf<String>()
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissionsToRequest.add(Manifest.permission.RECORD_AUDIO)
-        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)

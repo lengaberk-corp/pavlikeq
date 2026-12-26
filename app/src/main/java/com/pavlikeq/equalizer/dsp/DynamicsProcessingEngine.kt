@@ -1,23 +1,20 @@
 package com.pavlikeq.equalizer.dsp
 
 import android.media.audiofx.DynamicsProcessing
-import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Configuration options for the DynamicsProcessing Limiter stage.
- *
- * @property isEnabled Whether the limiter is active.
- * @property thresholdDb Peak threshold in dBFS before limiting occurs (default -1.0 dBFS).
- * @property ratio Compression ratio for signals exceeding the threshold (e.g. 10.0 for 10:1 brickwall).
- * @property attackMs Attack time in milliseconds (typically fast, ~1.0 ms).
- * @property releaseMs Release time in milliseconds (typically ~60.0 ms).
- * @property postGainDb Makeup/post gain in dB.
  */
 data class LimiterConfig(
     val isEnabled: Boolean = true,
@@ -30,17 +27,6 @@ data class LimiterConfig(
 
 /**
  * Configuration options for the DynamicsProcessing Multiband Compressor (MBC) stage.
- *
- * @property isEnabled Whether multiband compression is active.
- * @property thresholdDb Compressor threshold in dBFS.
- * @property ratio Compression ratio.
- * @property attackMs Attack time in milliseconds.
- * @property releaseMs Release time in milliseconds.
- * @property kneeWidthDb Knee width in dB.
- * @property noiseGateThresholdDb Noise gate threshold in dBFS.
- * @property expanderRatio Expander ratio below the noise gate threshold.
- * @property preGainDb Pre-gain in dB.
- * @property postGainDb Post-gain in dB.
  */
 data class CompressorConfig(
     val isEnabled: Boolean = false,
@@ -56,339 +42,220 @@ data class CompressorConfig(
 )
 
 /**
- * DynamicsProcessing DSP Engine for PavlikEQ.
- *
- * Manages [DynamicsProcessing] audio effects attached to active audio session IDs.
- * Implements high-precision parametric equalization, preamp input gain, wideband compressor,
- * and peak brickwall limiter.
- *
- * Key Feature: Dynamic In-Place Parameter Tuning
- * To prevent audible dropouts, clicks, or pops during audio playback, changes to band gains,
- * preamp gain, and limiter/compressor parameters are applied directly to the existing
- * [DynamicsProcessing] native instances without tearing down and recreating the effect.
- *
- * Supports flexible band configurations (10-band ISO standard, 16-band, or 32-band graphic EQ).
+ * Applies one combined response to every attached Android audio session,
+ * with lifecycle monitoring, exception recovery, backoff protection against
+ * infinite reconnect loops, and glitch-free session switching.
  */
-@RequiresApi(Build.VERSION_CODES.P)
 class DynamicsProcessingEngine(
-    initialBandCount: Int = 10
+    private val recoveryPolicy: DspRecoveryPolicy = DspRecoveryPolicy()
 ) {
     companion object {
         private const val TAG = "DynamicsProcessingEng"
-        private const val CHANNEL_COUNT = 2 // Stereo processing
-        private const val PRIORITY_DEFAULT = 100 // High priority audio effect
-        private const val WIDEBAND_MBC_CUTOFF_HZ = 20000.0f
-        const val BASS_FREQ_HZ = 100.0f
-        const val TREBLE_FREQ_HZ = 10000.0f
+        private const val CHANNEL_COUNT = 2
+        private const val PRIORITY_DEFAULT = 100
+        private const val WIDEBAND_MBC_CUTOFF_HZ = 20000f
     }
 
-    // Active DynamicsProcessing instances mapped by audioSessionId
     private val activeEffects = ConcurrentHashMap<Int, DynamicsProcessing>()
+    private val recoveryJobs = ConcurrentHashMap<Int, Job>()
+    private val recoveryScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-    // Observable states
     private val _isEngineEnabled = MutableStateFlow(true)
     val isEngineEnabled: StateFlow<Boolean> = _isEngineEnabled.asStateFlow()
-
-    private val _preampGainDb = MutableStateFlow(0.0f)
-    val preampGainDb: StateFlow<Float> = _preampGainDb.asStateFlow()
-
-    private val _bassGainDb = MutableStateFlow(0.0f)
-    val bassGainDb: StateFlow<Float> = _bassGainDb.asStateFlow()
-
-    private val _trebleGainDb = MutableStateFlow(0.0f)
-    val trebleGainDb: StateFlow<Float> = _trebleGainDb.asStateFlow()
-
-    private val _bands = MutableStateFlow(EqBand.createBands(initialBandCount))
-    val bands: StateFlow<List<EqBand>> = _bands.asStateFlow()
-
-    private val _limiterConfig = MutableStateFlow(LimiterConfig())
-    val limiterConfig: StateFlow<LimiterConfig> = _limiterConfig.asStateFlow()
-
-    private val _compressorConfig = MutableStateFlow(CompressorConfig())
-    val compressorConfig: StateFlow<CompressorConfig> = _compressorConfig.asStateFlow()
 
     private val _activeSessionIds = MutableStateFlow<Set<Int>>(emptySet())
     val activeSessionIds: StateFlow<Set<Int>> = _activeSessionIds.asStateFlow()
 
-    /**
-     * Toggles global processing enabled/disabled across all active audio sessions.
-     */
-    fun setEnabled(enabled: Boolean) {
-        _isEngineEnabled.value = enabled
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.enabled = enabled
-                Log.d(TAG, "Session $sessionId enabled state set to $enabled")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to toggle enabled state for session $sessionId", e)
-            }
-        }
-    }
+    private val _health = MutableStateFlow(DspHealth.HEALTHY)
+    val health: StateFlow<DspHealth> = _health.asStateFlow()
+
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    // Desired session set maintained by the service to distinguish intentional detach vs loss of control
+    private val desiredSessionIds = LinkedHashSet<Int>()
+
+    private var bands = EqConfig().response().nativeBands()
+    private var inputDb = 0f
+    private var limiter = LimiterConfig()
+    private var compressor = CompressorConfig()
+    private var desiredEnabled = true
 
     /**
-     * Updates gain for a specific EQ band in-place without recreating the DSP effect.
-     * Prevents audio clicks, pops, and interruptions.
-     *
-     * @param bandIndex 0-based index of the target band.
-     * @param gainDb Gain in decibels (clamped to [-15 dB, +15 dB]).
+     * Updates EQ, headroom-compensated input gain, limiter, and enable state in-place.
+     * Cut adjustments and gain reductions are applied before boosts to avoid transient clipping.
      */
-    fun setBandGain(bandIndex: Int, gainDb: Float) {
-        val currentList = _bands.value
-        if (bandIndex !in currentList.indices) {
-            Log.w(TAG, "Band index $bandIndex out of bounds (size=${currentList.size})")
-            return
-        }
+    @Synchronized
+    fun applyConfig(config: EqConfig) {
+        val response = config.response()
+        val next = response.nativeBands()
+        val previousBands = bands
+        val previousInputDb = inputDb
+        val previousLimiter = limiter
+        val newLimiter = previousLimiter.copy(isEnabled = config.limiter)
 
-        val clampedGain = EqBand.clampGain(gainDb)
-        val updatedBand = currentList[bandIndex].copy(gainDb = clampedGain)
-        _bands.value = currentList.toMutableList().also { it[bandIndex] = updatedBand }
-
-        // Create the native EqBand object for DynamicsProcessing
-        val dpBand = DynamicsProcessing.EqBand(
-            updatedBand.isEnabled,
-            updatedBand.centerFreqHz,
-            updatedBand.gainDb
-        )
-
-        // Apply in-place to all active sessions across both stereo channels
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.setPreEqBandAllChannelsTo(bandIndex, dpBand)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error updating band $bandIndex in-place on session $sessionId", e)
-            }
-        }
-    }
-
-    /**
-     * Updates the enabled state of a specific band in-place.
-     */
-    fun setBandEnabled(bandIndex: Int, isEnabled: Boolean) {
-        val currentList = _bands.value
-        if (bandIndex !in currentList.indices) return
-
-        val updatedBand = currentList[bandIndex].copy(isEnabled = isEnabled)
-        _bands.value = currentList.toMutableList().also { it[bandIndex] = updatedBand }
-
-        val dpBand = DynamicsProcessing.EqBand(
-            updatedBand.isEnabled,
-            updatedBand.centerFreqHz,
-            updatedBand.gainDb
-        )
-
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.setPreEqBandAllChannelsTo(bandIndex, dpBand)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error updating band $bandIndex enabled on session $sessionId", e)
-            }
-        }
-    }
-
-    /**
-     * Updates preamp input gain in-place without recreating the DSP effect.
-     *
-     * @param gainDb Input gain in decibels.
-     */
-    fun setPreampGain(gainDb: Float) {
-        _preampGainDb.value = gainDb
-
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.setInputGainAllChannelsTo(gainDb)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error updating preamp gain in-place on session $sessionId", e)
-            }
-        }
-    }
-
-    /**
-     * Updates the full equalizer bands profile.
-     * If band count matches existing setup, applies in-place updates.
-     * If band count changed (e.g. 10 -> 16 or 32 bands), reconfigures active sessions.
-     */
-    fun setBands(newBands: List<EqBand>) {
-        val oldCount = _bands.value.size
-        _bands.value = newBands
-
-        if (oldCount == newBands.size) {
-            // Apply each band in-place
-            newBands.forEach { band ->
-                val dpBand = DynamicsProcessing.EqBand(band.isEnabled, band.centerFreqHz, band.gainDb)
-                activeEffects.forEach { (_, effect) ->
-                    try {
-                        effect.setPreEqBandAllChannelsTo(band.index, dpBand)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error updating band ${band.index} in-place", e)
-                    }
+        val cuts = ArrayList<EqBand>()
+        val boosts = ArrayList<EqBand>()
+        for (band in next) {
+            val prev = previousBands.getOrNull(band.index)
+            if (prev != band) {
+                if (prev == null || band.gainDb <= prev.gainDb) {
+                    cuts.add(band)
+                } else {
+                    boosts.add(band)
                 }
             }
-        } else {
-            // Band count changed; rebuild active sessions
-            rebuildAllSessions()
         }
-    }
 
-    /**
-     * Sets the equalizer to a different band count (10, 16, or 32 bands) with flat gains.
-     */
-    fun setBandCount(count: Int) {
-        setBands(EqBand.createBands(count))
-    }
-
-    /**
-     * Applies a predefined 10-band preset to the active equalizer.
-     */
-    fun applyPreset(preset: EqPreset) {
-        val currentList = _bands.value
-        val updatedList = currentList.applyPreset(preset)
-        setBands(updatedList)
-    }
-
-    /**
-     * Updates Limiter configuration in-place.
-     */
-    fun setLimiter(config: LimiterConfig) {
-        _limiterConfig.value = config
-        val dpLimiter = createDpLimiter(config)
-
-        activeEffects.forEach { (sessionId, effect) ->
+        val failedSessions = ArrayList<Int>()
+        activeEffects.forEach { (id, effect) ->
             try {
-                effect.setLimiterAllChannelsTo(dpLimiter)
+                if (!config.enabled && desiredEnabled) {
+                    effect.enabled = false
+                }
+                if (response.inputDb < previousInputDb) {
+                    effect.setInputGainAllChannelsTo(response.inputDb)
+                }
+                for (band in cuts) {
+                    effect.setPreEqBandAllChannelsTo(
+                        band.index,
+                        DynamicsProcessing.EqBand(band.isEnabled, band.centerFreqHz, band.gainDb)
+                    )
+                }
+                for (band in boosts) {
+                    effect.setPreEqBandAllChannelsTo(
+                        band.index,
+                        DynamicsProcessing.EqBand(band.isEnabled, band.centerFreqHz, band.gainDb)
+                    )
+                }
+                if (response.inputDb > previousInputDb) {
+                    effect.setInputGainAllChannelsTo(response.inputDb)
+                }
+                if (newLimiter != previousLimiter) {
+                    effect.setLimiterAllChannelsTo(createDpLimiter(newLimiter))
+                }
+                if (config.enabled && !desiredEnabled) {
+                    effect.enabled = true
+                }
             } catch (e: Exception) {
-                Log.e(TAG, "Error updating limiter in-place on session $sessionId", e)
+                Log.e(TAG, "Failed to update session $id; scheduling recovery", e)
+                _lastError.value = "Ошибка обновления сеанса $id: ${e.message ?: e.javaClass.simpleName}"
+                failedSessions.add(id)
             }
         }
-    }
 
-    /**
-     * Toggles the Limiter stage enabled/disabled in-place.
-     */
-    fun setLimiterEnabled(enabled: Boolean) {
-        setLimiter(_limiterConfig.value.copy(isEnabled = enabled))
-    }
+        bands = next
+        inputDb = response.inputDb
+        limiter = newLimiter
+        desiredEnabled = config.enabled
+        _isEngineEnabled.value = config.enabled
 
-    /**
-     * Updates Tone Control Bass gain in-place (Low Shelf filter at 100 Hz).
-     */
-    fun setBassGain(gainDb: Float) {
-        val clamped = EqBand.clampGain(gainDb)
-        _bassGainDb.value = clamped
-        val dpBand = DynamicsProcessing.EqBand(true, BASS_FREQ_HZ, clamped)
-
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.setPostEqBandAllChannelsTo(0, dpBand)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error updating bass gain in-place on session $sessionId", e)
-            }
-        }
-    }
-
-    /**
-     * Updates Tone Control Treble gain in-place (High Shelf filter at 10 kHz).
-     */
-    fun setTrebleGain(gainDb: Float) {
-        val clamped = EqBand.clampGain(gainDb)
-        _trebleGainDb.value = clamped
-        val dpBand = DynamicsProcessing.EqBand(true, TREBLE_FREQ_HZ, clamped)
-
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.setPostEqBandAllChannelsTo(1, dpBand)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error updating treble gain in-place on session $sessionId", e)
-            }
-        }
-    }
-
-    /**
-     * Updates Q factor for a specific band in memory.
-     */
-    fun setBandQ(bandIndex: Int, qFactor: Float) {
-        val currentList = _bands.value
-        if (bandIndex !in currentList.indices) return
-        val clampedQ = qFactor.coerceIn(0.1f, 10.0f)
-        val updatedBand = currentList[bandIndex].copy(qFactor = clampedQ)
-        _bands.value = currentList.toMutableList().also { it[bandIndex] = updatedBand }
-    }
-
-    /**
-     * Updates center frequency for a specific band in-place.
-     */
-    fun setBandFrequency(bandIndex: Int, freqHz: Float) {
-        val currentList = _bands.value
-        if (bandIndex !in currentList.indices) return
-        val clampedFreq = freqHz.coerceIn(20.0f, 20000.0f)
-        val updatedBand = currentList[bandIndex].copy(centerFreqHz = clampedFreq)
-        _bands.value = currentList.toMutableList().also { it[bandIndex] = updatedBand }
-
-        val dpBand = DynamicsProcessing.EqBand(
-            updatedBand.isEnabled,
-            updatedBand.centerFreqHz,
-            updatedBand.gainDb
-        )
-        activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.setPreEqBandAllChannelsTo(bandIndex, dpBand)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error updating band $bandIndex frequency on session $sessionId", e)
-            }
+        for (id in failedSessions) {
+            scheduleRecoveryLocked(id, "applyConfig failure")
         }
     }
 
     /**
      * Updates Multiband Compressor (MBC) configuration in-place.
      */
+    @Synchronized
     fun setCompressor(config: CompressorConfig) {
-        _compressorConfig.value = config
+        compressor = config
         val dpMbc = createDpMbc(config)
+        val failedSessions = ArrayList<Int>()
 
         activeEffects.forEach { (sessionId, effect) ->
             try {
                 effect.setMbcAllChannelsTo(dpMbc)
             } catch (e: Exception) {
                 Log.e(TAG, "Error updating compressor in-place on session $sessionId", e)
+                _lastError.value = "Ошибка компрессора сеанса $sessionId: ${e.message ?: e.javaClass.simpleName}"
+                failedSessions.add(sessionId)
             }
         }
+
+        for (id in failedSessions) {
+            scheduleRecoveryLocked(id, "setCompressor failure")
+        }
+    }
+
+    /**
+     * Atomically reconciles attached effects to [targetPositiveIds], falling back to session 0
+     * only when no specific positive session is active/attachable.
+     *
+     * Guarantees zero double-equalization between session 0 and individual player sessions,
+     * and preserves session 0 if attaching a candidate positive session fails.
+     */
+    @Synchronized
+    fun reconcileSessions(targetPositiveIds: Set<Int>) {
+        val positiveTargets = targetPositiveIds.filterTo(LinkedHashSet()) { it > 0 }
+        desiredSessionIds.clear()
+        desiredSessionIds.addAll(positiveTargets)
+
+        // 1. Detach any positive sessions that are no longer desired.
+        val currentPositive = activeEffects.keys.filter { it > 0 }
+        for (id in currentPositive) {
+            if (id !in positiveTargets) {
+                detachSessionInternal(id)
+            }
+        }
+
+        if (positiveTargets.isNotEmpty()) {
+            val session0Active = activeEffects.containsKey(0)
+            val newlyAttached = ArrayList<Int>()
+
+            // 2. Attach missing positive sessions disabled first if session 0 is still active
+            //    to avoid even a transient frame of double equalization.
+            for (id in positiveTargets) {
+                if (!activeEffects.containsKey(id)) {
+                    val ok = attachSessionInternal(id, enableImmediately = !session0Active)
+                    if (ok) newlyAttached.add(id)
+                }
+            }
+
+            val hasActivePositive = activeEffects.keys.any { it > 0 }
+            if (hasActivePositive) {
+                // 3. Remove global mix session 0 now that at least one specific session succeeded.
+                if (session0Active) {
+                    detachSessionInternal(0)
+                }
+                // 4. Enable any newly attached sessions now that session 0 is detached.
+                if (desiredEnabled) {
+                    for (id in newlyAttached) {
+                        val effect = activeEffects[id] ?: continue
+                        try {
+                            effect.enabled = true
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to enable newly attached session $id", e)
+                            scheduleRecoveryLocked(id, "enable after handoff failed")
+                        }
+                    }
+                }
+            } else if (!session0Active) {
+                // All positive attaches failed; keep processing alive via fallback session 0.
+                attachSessionInternal(0, enableImmediately = true)
+            }
+        } else {
+            // No specific sessions active; ensure fallback session 0 is attached.
+            if (!activeEffects.containsKey(0)) {
+                attachSessionInternal(0, enableImmediately = true)
+            }
+        }
+
+        publishSessionIdsLocked()
     }
 
     /**
      * Attaches [DynamicsProcessing] to the specified [sessionId].
      * If the session is already managed, this call is a safe no-op.
-     *
-     * @param sessionId The Android audio session ID (e.g. from MediaPlayer or AudioTrack).
-     * @return `true` if attachment succeeded or was already active, `false` otherwise.
      */
     @Synchronized
     fun attachSession(sessionId: Int): Boolean {
-        if (activeEffects.containsKey(sessionId)) {
-            Log.d(TAG, "Session $sessionId already attached")
-            return true
-        }
-
-        return try {
-            val config = buildDynamicsProcessingConfig(
-                bands = _bands.value,
-                preampDb = _preampGainDb.value,
-                bassDb = _bassGainDb.value,
-                trebleDb = _trebleGainDb.value,
-                limiter = _limiterConfig.value,
-                compressor = _compressorConfig.value
-            )
-
-            val effect = DynamicsProcessing(PRIORITY_DEFAULT, sessionId, config).apply {
-                enabled = _isEngineEnabled.value
-            }
-
-            activeEffects[sessionId] = effect
-            _activeSessionIds.value = activeEffects.keys.toSet()
-            Log.i(TAG, "Successfully attached DynamicsProcessing to audio session $sessionId")
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to attach DynamicsProcessing to audio session $sessionId: ${e.message}", e)
-            false
-        }
+        if (sessionId < 0) return false
+        desiredSessionIds.add(sessionId)
+        val ok = attachSessionInternal(sessionId, enableImmediately = true)
+        publishSessionIdsLocked()
+        return ok
     }
 
     /**
@@ -396,16 +263,9 @@ class DynamicsProcessingEngine(
      */
     @Synchronized
     fun detachSession(sessionId: Int) {
-        val effect = activeEffects.remove(sessionId) ?: return
-        try {
-            effect.enabled = false
-            effect.release()
-            Log.i(TAG, "Successfully detached audio session $sessionId")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error releasing session $sessionId: ${e.message}", e)
-        } finally {
-            _activeSessionIds.value = activeEffects.keys.toSet()
-        }
+        desiredSessionIds.remove(sessionId)
+        detachSessionInternal(sessionId)
+        publishSessionIdsLocked()
     }
 
     /**
@@ -414,46 +274,205 @@ class DynamicsProcessingEngine(
     fun hasSession(sessionId: Int): Boolean = activeEffects.containsKey(sessionId)
 
     /**
-     * Safely disables and releases all active [DynamicsProcessing] effects.
+     * Forces a clean recovery check of currently active/desired sessions (e.g. after audioserver restart).
+     */
+    @Synchronized
+    fun recoverAllSessions() {
+        val ids = activeEffects.keys.toList()
+        for (id in ids) {
+            scheduleRecoveryLocked(id, "manual recoverAll")
+        }
+    }
+
+    /**
+     * Safely disables and releases all active [DynamicsProcessing] effects and cancels recovery jobs.
      */
     @Synchronized
     fun releaseAll() {
         Log.i(TAG, "Releasing all active DynamicsProcessing sessions (${activeEffects.size} active)")
+        desiredSessionIds.clear()
+        recoveryJobs.values.forEach { it.cancel() }
+        recoveryJobs.clear()
+        recoveryPolicy.clear()
+
         activeEffects.forEach { (sessionId, effect) ->
-            try {
-                effect.enabled = false
-                effect.release()
-            } catch (e: Exception) {
-                Log.e(TAG, "Error releasing session $sessionId during releaseAll: ${e.message}", e)
-            }
+            safeRelease(sessionId, effect)
         }
         activeEffects.clear()
-        _activeSessionIds.value = emptySet()
+        _health.value = DspHealth.HEALTHY
+        _lastError.value = null
+        publishSessionIdsLocked()
     }
 
-    /**
-     * Recreates all active sessions with the latest config (used when band count changes).
-     */
-    @Synchronized
-    private fun rebuildAllSessions() {
-        val existingSessionIds = activeEffects.keys.toList()
-        releaseAll()
-        existingSessionIds.forEach { sessionId ->
-            attachSession(sessionId)
+    private fun attachSessionInternal(sessionId: Int, enableImmediately: Boolean): Boolean {
+        if (activeEffects.containsKey(sessionId)) {
+            Log.d(TAG, "Session $sessionId already attached")
+            return true
+        }
+
+        return try {
+            val effect = createConfiguredEffect(sessionId, enabled = false)
+            activeEffects[sessionId] = effect
+            if (enableImmediately && desiredEnabled) {
+                effect.enabled = true
+            }
+            recoveryPolicy.onSuccess(sessionId)
+            recoveryJobs.remove(sessionId)?.cancel()
+            updateHealthLocked()
+            Log.i(TAG, "Successfully attached DynamicsProcessing to audio session $sessionId")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to attach DynamicsProcessing to audio session $sessionId: ${e.message}", e)
+            _lastError.value = "Не удалось подключиться к сеансу $sessionId"
+            updateHealthLocked()
+            false
         }
     }
 
-    /**
-     * Builds the complete [DynamicsProcessing.Config] object for a session.
-     */
-    private fun buildDynamicsProcessingConfig(
-        bands: List<EqBand>,
-        preampDb: Float,
-        bassDb: Float,
-        trebleDb: Float,
-        limiter: LimiterConfig,
-        compressor: CompressorConfig
-    ): DynamicsProcessing.Config {
+    private fun detachSessionInternal(sessionId: Int) {
+        recoveryJobs.remove(sessionId)?.cancel()
+        recoveryPolicy.onSessionRemoved(sessionId)
+        val effect = activeEffects.remove(sessionId) ?: return
+        safeRelease(sessionId, effect)
+        updateHealthLocked()
+    }
+
+    private fun createConfiguredEffect(sessionId: Int, enabled: Boolean): DynamicsProcessing {
+        val config = buildDynamicsProcessingConfig()
+        val effect = DynamicsProcessing(PRIORITY_DEFAULT, sessionId, config)
+        attachLifecycleListeners(sessionId, effect)
+        effect.enabled = enabled
+        return effect
+    }
+
+    private fun attachLifecycleListeners(sessionId: Int, effect: DynamicsProcessing) {
+        effect.setControlStatusListener { fx, hasControl ->
+            onControlStatusChanged(sessionId, fx, hasControl)
+        }
+        effect.setEnableStatusListener { fx, isEnabled ->
+            onEnableStatusChanged(sessionId, fx, isEnabled)
+        }
+    }
+
+    @Synchronized
+    private fun onControlStatusChanged(sessionId: Int, effect: android.media.audiofx.AudioEffect, hasControl: Boolean) {
+        // Ignore stale callbacks from effects that were already detached/replaced.
+        if (activeEffects[sessionId] !== effect) return
+        if (!hasControl) {
+            Log.w(TAG, "Lost control of DynamicsProcessing on session $sessionId")
+            _lastError.value = "Потерян контроль над сеансом $sessionId"
+            scheduleRecoveryLocked(sessionId, "control lost")
+        } else {
+            Log.i(TAG, "Regained control of DynamicsProcessing on session $sessionId")
+            recoveryPolicy.onSuccess(sessionId)
+            recoveryJobs.remove(sessionId)?.cancel()
+            updateHealthLocked()
+        }
+    }
+
+    @Synchronized
+    private fun onEnableStatusChanged(sessionId: Int, effect: android.media.audiofx.AudioEffect, isEnabled: Boolean) {
+        if (activeEffects[sessionId] !== effect) return
+        if (desiredEnabled && !isEnabled) {
+            Log.w(TAG, "DynamicsProcessing unexpectedly disabled on session $sessionId; scheduling recovery")
+            scheduleRecoveryLocked(sessionId, "unexpected disable")
+        }
+    }
+
+    private fun scheduleRecoveryLocked(sessionId: Int, reason: String) {
+        if (!activeEffects.containsKey(sessionId) && sessionId != 0 && sessionId !in desiredSessionIds) {
+            return
+        }
+        if (recoveryJobs[sessionId]?.isActive == true) {
+            return
+        }
+
+        val decision = recoveryPolicy.recordFailureAndNextDelay(sessionId)
+        when (decision) {
+            is DspRecoveryPolicy.Decision.Exhausted -> {
+                Log.w(TAG, "Recovery exhausted for session $sessionId ($reason); pausing retries for ${decision.retryAfterMs}ms")
+                _health.value = DspHealth.DEGRADED
+                _lastError.value = "Восстановление DSP приостановлено для сеанса $sessionId"
+            }
+            is DspRecoveryPolicy.Decision.Retry -> {
+                Log.i(TAG, "Scheduling DSP recovery for session $sessionId (attempt ${decision.attempt}, delay ${decision.delayMs}ms, reason=$reason)")
+                _health.value = DspHealth.RECOVERING
+                val job = recoveryScope.launch {
+                    delay(decision.delayMs)
+                    recreateSession(sessionId)
+                }
+                recoveryJobs[sessionId] = job
+            }
+        }
+    }
+
+    @Synchronized
+    private fun recreateSession(sessionId: Int) {
+        recoveryJobs.remove(sessionId)
+        val shouldExist = (sessionId == 0 && desiredSessionIds.isEmpty()) ||
+            sessionId in desiredSessionIds ||
+            activeEffects.containsKey(sessionId)
+        if (!shouldExist) {
+            recoveryPolicy.onSessionRemoved(sessionId)
+            updateHealthLocked()
+            return
+        }
+
+        val oldEffect = activeEffects.remove(sessionId)
+        oldEffect?.let { safeRelease(sessionId, it) }
+
+        try {
+            // Create fully configured with the current headroom-compensated gain and 32 bands
+            // before enabling so there is no volume jump or double EQ.
+            val newEffect = createConfiguredEffect(sessionId, enabled = false)
+            activeEffects[sessionId] = newEffect
+            if (desiredEnabled) {
+                newEffect.enabled = true
+            }
+            recoveryPolicy.onSuccess(sessionId)
+            _lastError.value = null
+            Log.i(TAG, "Successfully recreated DynamicsProcessing on session $sessionId")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to recreate DynamicsProcessing on session $sessionId", e)
+            _lastError.value = "Сбой пересоздания DSP на сеансе $sessionId"
+            scheduleRecoveryLocked(sessionId, "recreate failed")
+        } finally {
+            publishSessionIdsLocked()
+            updateHealthLocked()
+        }
+    }
+
+    private fun safeRelease(sessionId: Int, effect: DynamicsProcessing) {
+        try {
+            effect.setControlStatusListener(null)
+            effect.setEnableStatusListener(null)
+        } catch (_: Exception) {
+        }
+        try {
+            effect.enabled = false
+        } catch (_: Exception) {
+        }
+        try {
+            effect.release()
+            Log.i(TAG, "Released DynamicsProcessing for session $sessionId")
+        } catch (e: Exception) {
+            Log.w(TAG, "Error releasing DynamicsProcessing for session $sessionId: ${e.message}")
+        }
+    }
+
+    private fun updateHealthLocked() {
+        _health.value = when {
+            activeEffects.keys.any { recoveryPolicy.isExhausted(it) } -> DspHealth.DEGRADED
+            recoveryJobs.values.any { it.isActive } -> DspHealth.RECOVERING
+            else -> DspHealth.HEALTHY
+        }
+    }
+
+    private fun publishSessionIdsLocked() {
+        _activeSessionIds.value = activeEffects.keys.toSet()
+    }
+
+    private fun buildDynamicsProcessingConfig(): DynamicsProcessing.Config {
         val builder = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
             CHANNEL_COUNT,
@@ -461,15 +480,13 @@ class DynamicsProcessingEngine(
             bands.size, // preEqBandCount
             true, // mbcInUse (allocated so it can be enabled dynamically)
             1, // mbcBandCount (wideband compressor)
-            true, // postEqInUse
-            2, // postEqBandCount (Tone controls: Bass & Treble)
+            false, // tone controls are part of the combined response
+            0, // postEqBandCount
             true // limiterInUse
         )
 
-        // Preamp gain
-        builder.setInputGainAllChannelsTo(preampDb)
+        builder.setInputGainAllChannelsTo(inputDb)
 
-        // Pre-EQ stage
         val eq = DynamicsProcessing.Eq(true, true, bands.size)
         bands.forEach { band ->
             val dpBand = DynamicsProcessing.EqBand(band.isEnabled, band.centerFreqHz, band.gainDb)
@@ -477,19 +494,8 @@ class DynamicsProcessingEngine(
         }
         builder.setPreEqAllChannelsTo(eq)
 
-        // Post-EQ stage for Tone Controls (Bass @ 100Hz, Treble @ 10kHz)
-        val postEq = DynamicsProcessing.Eq(true, true, 2)
-        postEq.setBand(0, DynamicsProcessing.EqBand(true, BASS_FREQ_HZ, bassDb))
-        postEq.setBand(1, DynamicsProcessing.EqBand(true, TREBLE_FREQ_HZ, trebleDb))
-        builder.setPostEqAllChannelsTo(postEq)
-
-        // Multiband Compressor stage
-        val dpMbc = createDpMbc(compressor)
-        builder.setMbcAllChannelsTo(dpMbc)
-
-        // Brickwall Limiter stage
-        val dpLimiter = createDpLimiter(limiter)
-        builder.setLimiterAllChannelsTo(dpLimiter)
+        builder.setMbcAllChannelsTo(createDpMbc(compressor))
+        builder.setLimiterAllChannelsTo(createDpLimiter(limiter))
 
         return builder.build()
     }

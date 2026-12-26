@@ -110,35 +110,35 @@ data class EqBand(
  */
 enum class EqPreset(val displayName: String, val gains: FloatArray) {
     FLAT(
-        displayName = "Flat",
+        displayName = "Ровный",
         gains = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
     ),
     BASS_BOOST(
-        displayName = "Bass Boost",
+        displayName = "Больше баса",
         gains = floatArrayOf(6.0f, 5.0f, 4.0f, 2.5f, 1.0f, 0f, 0f, 0f, 0f, 0f)
     ),
     BASS_REDUCE(
-        displayName = "Bass Reduce",
+        displayName = "Меньше баса",
         gains = floatArrayOf(-6.0f, -5.0f, -4.0f, -2.5f, -1.0f, 0f, 0f, 0f, 0f, 0f)
     ),
     VOCAL_BOOST(
-        displayName = "Vocal Boost",
+        displayName = "Вокал",
         gains = floatArrayOf(-1.0f, -0.5f, 0f, 2.0f, 4.0f, 4.5f, 3.0f, 1.0f, 0f, -1.0f)
     ),
     TREBLE_BOOST(
-        displayName = "Treble Boost",
+        displayName = "Больше верхов",
         gains = floatArrayOf(0f, 0f, 0f, 0f, 0f, 1.0f, 2.5f, 4.5f, 6.0f, 6.5f)
     ),
     ROCK(
-        displayName = "Rock",
+        displayName = "Рок",
         gains = floatArrayOf(4.5f, 3.5f, 2.0f, 0.5f, -1.0f, -0.5f, 1.5f, 3.0f, 4.0f, 4.5f)
     ),
     ELECTRONIC(
-        displayName = "Electronic",
+        displayName = "Электроника",
         gains = floatArrayOf(5.0f, 4.0f, 1.5f, 0f, -1.5f, 1.5f, 2.0f, 3.5f, 4.5f, 5.0f)
     ),
     ACOUSTIC(
-        displayName = "Acoustic",
+        displayName = "Акустика",
         gains = floatArrayOf(3.5f, 2.5f, 1.5f, 1.0f, 1.0f, 1.5f, 2.5f, 3.0f, 2.5f, 2.0f)
     )
 }

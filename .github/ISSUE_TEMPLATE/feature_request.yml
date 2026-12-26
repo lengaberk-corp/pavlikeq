@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest an enhancement, DSP feature, or UX improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem does this solve or what listening workflow would it improve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, UI, or DSP stage you would like to see.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - DSP / Sound quality
+        - AutoEQ
+        - Session tracking / Shizuku
+        - Per-device routing / Configs
+        - Visualizer / UI
+        - Documentation / Tooling
+        - Other
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Links, references, or notes (see DSP.md for feasibility of DynamicsProcessing vs native DSP features).

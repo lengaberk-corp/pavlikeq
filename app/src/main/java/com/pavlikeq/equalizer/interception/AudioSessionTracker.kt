@@ -1,12 +1,17 @@
 package com.pavlikeq.equalizer.interception
 
 import android.content.Context
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +19,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -23,15 +29,19 @@ import java.util.concurrent.ConcurrentHashMap
  * AudioEffect session broadcasts) and non-compliant sessions discovered via
  * AudioFlinger dumpsys tracking (e.g., YouTube, Yandex Music, browser playback).
  *
- * Thread-safe and coroutine-driven with StateFlow emissions.
+ * Uses [SessionRegistry] for hysteresis and safe broadcast lifetime tracking,
+ * and [AudioManager.AudioPlaybackCallback] for adaptive, low-CPU polling.
  */
 class AudioSessionTracker private constructor(private val appContext: Context) {
 
     companion object {
         private const val TAG = "AudioSessionTracker"
-        private const val DEFAULT_POLL_INTERVAL_MS = 2000L
-        private const val DUMP_SESSION_TTL_MS = 6000L
-        private const val BROADCAST_SESSION_TTL_MS = 60_000L * 15 // 15 min fallback
+        const val DEFAULT_POLL_INTERVAL_MS = 2_000L
+        const val IDLE_POLL_INTERVAL_MS = 8_000L
+        const val NO_PERMISSION_POLL_INTERVAL_MS = 15_000L
+
+        // Kept for backwards reference; actual constants live in SessionRegistry.
+        const val DUMP_SESSION_TTL_MS = SessionRegistry.DUMP_SESSION_TTL_MS
 
         @Volatile
         private var instance: AudioSessionTracker? = null
@@ -48,18 +58,39 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val mutex = Mutex()
+    private val wakeupSignal = Channel<Unit>(Channel.CONFLATED)
+
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val callbackHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var isPlaybackActive = false
+    @Volatile
+    private var playbackCallbackRegistered = false
+
+    private val registry = SessionRegistry(clockMs = { SystemClock.elapsedRealtime() })
 
     private val _activeSessions = MutableStateFlow<List<AudioSession>>(emptyList())
     val activeSessions: StateFlow<List<AudioSession>> = _activeSessions.asStateFlow()
-
-    // Internal session store: sessionId -> AudioSession
-    private val broadcastSessions = ConcurrentHashMap<Int, AudioSession>()
-    private val dumpSessions = ConcurrentHashMap<Int, AudioSession>()
 
     // UID -> PackageName cache to prevent frequent PackageManager IPC
     private val uidPackageCache = ConcurrentHashMap<Int, String>()
 
     private var pollingJob: Job? = null
+
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>?) {
+            val activeNow = !configs.isNullOrEmpty()
+            val becameActive = activeNow && !isPlaybackActive
+            isPlaybackActive = activeNow
+            if (becameActive) {
+                Log.d(TAG, "AudioPlaybackCallback detected playback start (${configs?.size ?: 0} configs)")
+                wakeupSignal.trySend(Unit)
+            } else if (!activeNow) {
+                // Trigger a timely poll so hysteresis can confirm stop cleanly.
+                wakeupSignal.trySend(Unit)
+            }
+        }
+    }
 
     /**
      * Called when a compliant media player announces opening of an audio effect control session.
@@ -68,19 +99,9 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
         if (sessionId <= 0) return
 
         Log.i(TAG, "Standard audio session opened: ID=$sessionId, package=$packageName")
-        val session = AudioSession(
-            sessionId = sessionId,
-            packageName = packageName,
-            uid = null,
-            sampleRate = 44100,
-            isCompliant = true,
-            timestamp = System.currentTimeMillis()
-        )
-
-        broadcastSessions[sessionId] = session
-        scope.launch {
-            publishMergedSessions()
-        }
+        val merged = registry.onBroadcastOpened(sessionId, packageName)
+        _activeSessions.value = merged
+        wakeupSignal.trySend(Unit)
     }
 
     /**
@@ -90,16 +111,15 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
         if (sessionId <= 0) return
 
         Log.i(TAG, "Standard audio session closed: ID=$sessionId, package=$packageName")
-        broadcastSessions.remove(sessionId)
-        scope.launch {
-            publishMergedSessions()
-        }
+        val merged = registry.onBroadcastClosed(sessionId)
+        _activeSessions.value = merged
+        wakeupSignal.trySend(Unit)
     }
 
     /**
-     * Starts coroutine-based periodic polling of AudioFlinger dump state.
+     * Starts coroutine-based adaptive polling of AudioFlinger dump state.
      *
-     * @param intervalMs Delay between polling cycles in milliseconds (default 2000ms).
+     * @param intervalMs Active polling interval in milliseconds (default 2000ms).
      */
     fun startPolling(intervalMs: Long = DEFAULT_POLL_INTERVAL_MS) {
         synchronized(this) {
@@ -107,7 +127,10 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
                 return
             }
 
-            Log.i(TAG, "Starting AudioFlinger session tracking polling (interval=${intervalMs}ms)")
+            registerPlaybackCallback()
+            updatePlaybackActiveSnapshot()
+
+            Log.i(TAG, "Starting adaptive AudioFlinger tracking (activeInterval=${intervalMs}ms, idleInterval=${IDLE_POLL_INTERVAL_MS}ms)")
             pollingJob = scope.launch {
                 while (isActive) {
                     try {
@@ -115,19 +138,23 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
                     } catch (e: Exception) {
                         Log.e(TAG, "Error in dump polling cycle", e)
                     }
-                    delay(intervalMs)
+                    val nextDelay = computeNextPollDelay(intervalMs)
+                    withTimeoutOrNull(nextDelay) {
+                        wakeupSignal.receive()
+                    }
                 }
             }
         }
     }
 
     /**
-     * Stops the periodic polling task.
+     * Stops the periodic polling task and unregisters the playback callback.
      */
     fun stopPolling() {
         synchronized(this) {
             pollingJob?.cancel()
             pollingJob = null
+            unregisterPlaybackCallback()
             Log.i(TAG, "AudioFlinger session tracking polling stopped")
         }
     }
@@ -138,50 +165,29 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
      * @return Updated list of all active sessions.
      */
     suspend fun pollOnce(): List<AudioSession> = mutex.withLock {
-        val dumpText = ShizukuHelper.executeAudioFlingerDump(appContext)
-        val now = System.currentTimeMillis()
+        val hasPermission = ShizukuHelper.hasDumpPermission(appContext)
+        val dumpText = if (hasPermission) {
+            ShizukuHelper.executeAudioFlingerDump(appContext)
+        } else {
+            null
+        }
 
-        if (!dumpText.isNullOrBlank()) {
-            val parsedSessions = DumpParser.parseAudioFlingerDump(dumpText) { uid ->
+        val merged = if (!dumpText.isNullOrBlank()) {
+            val parsed = DumpParser.parseAudioFlingerState(dumpText) { uid ->
                 resolvePackageNameForUid(uid)
             }
-
-            // Replace current dump sessions with freshly observed active tracks
-            val currentDumpIds = parsedSessions.map { it.sessionId }.toSet()
-
-            for (session in parsedSessions) {
-                dumpSessions[session.sessionId] = session.copy(timestamp = now)
-            }
-
-            // Remove dump sessions that are no longer reported by AudioFlinger
-            val iterator = dumpSessions.entries.iterator()
-            while (iterator.hasNext()) {
-                val entry = iterator.next()
-                if (entry.key !in currentDumpIds || (now - entry.value.timestamp) > DUMP_SESSION_TTL_MS) {
-                    iterator.remove()
-                }
-            }
+            registry.onDumpObserved(
+                dumpAvailable = true,
+                activeDumpSessions = parsed.activeSessions,
+                allKnownDumpSessionIds = parsed.knownOutputSessionIds
+            )
         } else {
-            // If dump could not be acquired (e.g. no permission yet), age out expired dump sessions
-            val iterator = dumpSessions.entries.iterator()
-            while (iterator.hasNext()) {
-                val entry = iterator.next()
-                if ((now - entry.value.timestamp) > DUMP_SESSION_TTL_MS) {
-                    iterator.remove()
-                }
-            }
+            registry.onDumpObserved(
+                dumpAvailable = false,
+                activeDumpSessions = emptyList()
+            )
         }
 
-        // Clean up stale broadcast sessions whose media players crashed without closing
-        val bIterator = broadcastSessions.entries.iterator()
-        while (bIterator.hasNext()) {
-            val entry = bIterator.next()
-            if ((now - entry.value.timestamp) > BROADCAST_SESSION_TTL_MS) {
-                bIterator.remove()
-            }
-        }
-
-        val merged = mergeSessions()
         _activeSessions.value = merged
         merged
     }
@@ -190,46 +196,51 @@ class AudioSessionTracker private constructor(private val appContext: Context) {
      * Dispatches an immediate asynchronous refresh of audio sessions.
      */
     fun refreshSessions() {
-        scope.launch {
-            pollOnce()
+        if (pollingJob?.isActive == true) {
+            wakeupSignal.trySend(Unit)
+        } else {
+            scope.launch { pollOnce() }
         }
     }
 
-    /**
-     * Combines broadcast and dump sessions into a unified list.
-     * Compliant broadcast status takes precedence if a session exists in both.
-     */
-    private suspend fun publishMergedSessions() = mutex.withLock {
-        _activeSessions.value = mergeSessions()
+    private fun computeNextPollDelay(activeIntervalMs: Long): Long {
+        if (!ShizukuHelper.hasDumpPermission(appContext)) {
+            return NO_PERMISSION_POLL_INTERVAL_MS
+        }
+        return if (isPlaybackActive || registry.hasActiveSessions()) {
+            activeIntervalMs
+        } else {
+            maxOf(activeIntervalMs, IDLE_POLL_INTERVAL_MS)
+        }
     }
 
-    private fun mergeSessions(): List<AudioSession> {
-        val mergedMap = LinkedHashMap<Int, AudioSession>()
-
-        // Add broadcast sessions first (high confidence compliance)
-        for ((id, session) in broadcastSessions) {
-            // If dump also captured this session, enrich with sample rate/uid if available
-            val dumpInfo = dumpSessions[id]
-            val enriched = if (dumpInfo != null) {
-                session.copy(
-                    sampleRate = dumpInfo.sampleRate,
-                    uid = session.uid ?: dumpInfo.uid,
-                    packageName = session.packageName ?: dumpInfo.packageName
-                )
-            } else {
-                session
-            }
-            mergedMap[id] = enriched
+    private fun updatePlaybackActiveSnapshot() {
+        isPlaybackActive = try {
+            audioManager?.activePlaybackConfigurations?.isNotEmpty() == true
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to query activePlaybackConfigurations", e)
+            false
         }
+    }
 
-        // Add DUMP-discovered sessions (e.g., YouTube, Poweramp, Yandex Music)
-        for ((id, session) in dumpSessions) {
-            if (!mergedMap.containsKey(id)) {
-                mergedMap[id] = session
-            }
+    private fun registerPlaybackCallback() {
+        if (playbackCallbackRegistered) return
+        try {
+            audioManager?.registerAudioPlaybackCallback(playbackCallback, callbackHandler)
+            playbackCallbackRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to register AudioPlaybackCallback", e)
         }
+    }
 
-        return mergedMap.values.toList()
+    private fun unregisterPlaybackCallback() {
+        if (!playbackCallbackRegistered) return
+        try {
+            audioManager?.unregisterAudioPlaybackCallback(playbackCallback)
+            playbackCallbackRegistered = false
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to unregister AudioPlaybackCallback", e)
+        }
     }
 
     /**

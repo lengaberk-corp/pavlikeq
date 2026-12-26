@@ -3,9 +3,10 @@ package com.pavlikeq.equalizer
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.os.Build
+import com.pavlikeq.equalizer.data.ConfigStore
 
 class PavlikEqApp : Application() {
+    val settings by lazy { ConfigStore(this) }
 
     companion object {
         const val CHANNEL_ID = "pavlikeq_service_channel"
@@ -18,17 +19,9 @@ class PavlikEqApp : Application() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                CHANNEL_NAME,
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Foreground service notification keeping audio engine active"
-                setShowBadge(false)
-            }
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW)
+        channel.description = "Состояние и управление эквалайзером"
+        channel.setShowBadge(false)
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 }

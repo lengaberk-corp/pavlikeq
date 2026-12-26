@@ -1,0 +1,52 @@
+name: Device compatibility report
+description: Share real-hardware beta test results for a phone, Android version, or OEM skin.
+title: "[Device]: "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping validate PavlikEQ on physical hardware! See `COMPATIBILITY.md` for what we are currently verifying.
+  - type: input
+    id: device
+    attributes:
+      label: Device model & Android / OEM version
+      placeholder: "e.g., Honor Magic 5 Pro · MagicOS 8.0 (Android 14)"
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Media player app(s) tested
+      placeholder: "e.g., Spotify, YouTube Music, Poweramp, VLC"
+    validations:
+      required: true
+  - type: dropdown
+    id: interception_mode
+    attributes:
+      label: Session discovery mode
+      options:
+        - Standard broadcasts only
+        - Shizuku (UserService / fallback)
+        - Direct ADB DUMP permission
+        - Global mix fallback (session 0)
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Test checklist
+      options:
+        - label: EQ changes are audibly applied during playback
+        - label: Shizuku UserService binds and discovers non-broadcast players (if tested)
+        - label: Switching routes (Bluetooth / Wired / USB / Speaker) loads independent profiles smoothly
+        - label: Visualizer renders live Spectrum / Waveform / Orbit (with RECORD_AUDIO granted)
+        - label: Processing stays alive in background for 15+ minutes
+        - label: Recovery works after stopping/restarting media or audio server
+  - type: textarea
+    id: observations
+    attributes:
+      label: Observations, issues, or AudioFlinger format notes
+      description: Share anything unusual (glitches, battery impact, CLASSIC vs RBJ impression, or anonymized `dumpsys media.audio_flinger` excerpts if parsing failed).
+    validations:
+      required: true

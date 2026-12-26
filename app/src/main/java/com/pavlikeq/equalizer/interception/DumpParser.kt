@@ -21,11 +21,74 @@ object DumpParser {
     // Key-value regex patterns for semi-structured / key-value dumpsys lines
     private val SESSION_KV_REGEX = Regex("""(?i)\b(?:session(?:id)?|sess)\s*[:=]\s*(\d+)\b""")
     private val CLIENT_KV_REGEX = Regex("""(?i)\b(?:client|uid|clientuid|client_uid)\s*[:=]\s*(\d+)\b""")
-    private val SAMPLE_RATE_KV_REGEX = Regex("""(?i)\b(?:srate|sample_?rate)\s*[:=]\s*(\d{4,6})\b""")
+    private val SAMPLE_RATE_KV_REGEX = Regex("""(?i)\b(?:srate|sample[ _]?rate)\s*[:=]\s*(\d{4,6})\b""")
     private val STATE_KV_REGEX = Regex("""(?i)\b(?:state|status|active)\s*[:=]\s*([a-zA-Z0-9_-]+)\b""")
 
     // General sample rate pattern (e.g., 44100, 48000, 96000, 192000)
     private val SAMPLE_RATE_STANDALONE_REGEX = Regex("""\b(8000|11025|16000|22050|32000|44100|48000|88200|96000|176400|192000|384000)\b""")
+
+    // Precompiled structural regexes to avoid recompilation on every poll cycle / line
+    private val THREAD_START_REGEX = Regex("""(?i)^(?:Output|Input|Playback|Record|Mixer|DirectOutput|Offload|Spatializer|HwMixer)?\s*thread\s+0x[0-9a-fA-F]+.*""")
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val CHN_MASK_REGEX = Regex("""(?i)Chn\s+mask""")
+    private val SESSION_LOOSE_REGEX = Regex("""\b(?:session|sess)\s*[:=]?\s*(\d+)\b""", RegexOption.IGNORE_CASE)
+    private val UID_LOOSE_REGEX = Regex("""\b(?:client|uid)\s*[:=]?\s*(\d+)\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Parsed AudioFlinger snapshot containing both active playback sessions and
+     * all session IDs observed in output threads (including paused/stopped tracks).
+     */
+    data class ParsedDump(
+        val activeSessions: List<AudioSession>,
+        val knownOutputSessionIds: Set<Int>
+    )
+
+    /**
+     * Parses `dumpsys media.audio_flinger` into active playback sessions and all known output session IDs.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun parseAudioFlingerState(
+        dumpText: String,
+        packageResolver: ((uid: Int) -> String?)? = null
+    ): ParsedDump {
+        if (dumpText.isBlank()) return ParsedDump(emptyList(), emptySet())
+
+        val activeSessionsMap = LinkedHashMap<Int, AudioSession>()
+        val knownOutputIds = HashSet<Int>()
+
+        try {
+            val lines = dumpText.lines()
+            val threadSections = splitIntoThreadSections(lines)
+
+            for (section in threadSections) {
+                if (isRecordOrInputThread(section.header)) continue
+
+                collectKnownSessionIds(section.lines, knownOutputIds)
+                val sessionsFromThread = parseThreadTracks(section.lines, packageResolver)
+                for (session in sessionsFromThread) {
+                    knownOutputIds.add(session.sessionId)
+                    val existing = activeSessionsMap[session.sessionId]
+                    if (existing == null || (existing.uid == null && session.uid != null)) {
+                        activeSessionsMap[session.sessionId] = session
+                    }
+                }
+            }
+
+            if (threadSections.isEmpty()) {
+                collectKnownSessionIds(lines, knownOutputIds)
+                val fallbackSessions = parseDirectFallback(lines, packageResolver)
+                for (session in fallbackSessions) {
+                    knownOutputIds.add(session.sessionId)
+                    activeSessionsMap.putIfAbsent(session.sessionId, session)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error parsing dumpsys media.audio_flinger", e)
+        }
+
+        return ParsedDump(activeSessionsMap.values.toList(), knownOutputIds)
+    }
 
     /**
      * Parses the output of `dumpsys media.audio_flinger` and extracts active audio playback sessions.
@@ -39,45 +102,50 @@ object DumpParser {
     fun parseAudioFlingerDump(
         dumpText: String,
         packageResolver: ((uid: Int) -> String?)? = null
-    ): List<AudioSession> {
-        if (dumpText.isBlank()) return emptyList()
+    ): List<AudioSession> = parseAudioFlingerState(dumpText, packageResolver).activeSessions
 
-        val activeSessionsMap = LinkedHashMap<Int, AudioSession>()
+    private fun collectKnownSessionIds(lines: List<String>, outIds: MutableSet<Int>) {
+        var inTracksBlock = false
+        var tableHeader: TableHeader? = null
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
 
-        try {
-            val lines = dumpText.lines()
-            val threadSections = splitIntoThreadSections(lines)
-
-            for (section in threadSections) {
-                // Ignore recording/input threads (we only want playback tracks)
-                if (isRecordOrInputThread(section.header)) {
-                    continue
-                }
-
-                // Parse tracks inside this output thread
-                val sessionsFromThread = parseThreadTracks(section.lines, packageResolver)
-                for (session in sessionsFromThread) {
-                    // Deduplicate or merge session details (prefer entry with known UID/package)
-                    val existing = activeSessionsMap[session.sessionId]
-                    if (existing == null || (existing.uid == null && session.uid != null)) {
-                        activeSessionsMap[session.sessionId] = session
-                    }
-                }
+            SESSION_KV_REGEX.find(trimmed)?.groupValues?.get(1)?.toIntOrNull()?.let {
+                if (it > 0) outIds.add(it)
             }
 
-            // Fallback: If no thread sections were partitioned (e.g., partial or non-standard dump),
-            // attempt a direct line-by-line fallback parse across the entire text.
-            if (activeSessionsMap.isEmpty()) {
-                val fallbackSessions = parseDirectFallback(lines, packageResolver)
-                for (session in fallbackSessions) {
-                    activeSessionsMap.putIfAbsent(session.sessionId, session)
-                }
+            if (trimmed.startsWith("Active tracks", ignoreCase = true) ||
+                trimmed.startsWith("Tracks:", ignoreCase = true) ||
+                trimmed.equals("Tracks", ignoreCase = true) ||
+                trimmed.startsWith("Tracks (active):", ignoreCase = true)
+            ) {
+                inTracksBlock = true
+                tableHeader = null
+                continue
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error parsing dumpsys media.audio_flinger", e)
+            if (trimmed.startsWith("Effect chains:", ignoreCase = true) ||
+                trimmed.startsWith("FastMixer", ignoreCase = true) ||
+                trimmed.startsWith("Standby:", ignoreCase = true) ||
+                trimmed.startsWith("Hal stream", ignoreCase = true)
+            ) {
+                inTracksBlock = false
+                tableHeader = null
+                continue
+            }
+            if (!inTracksBlock) continue
+            if (isTableHeaderRow(trimmed)) {
+                tableHeader = parseTableHeader(trimmed)
+                continue
+            }
+            if (trimmed.startsWith("---") || trimmed.startsWith("===")) continue
+            val tokens = trimmed.split(WHITESPACE_REGEX)
+            val col = tableHeader?.sessionCol?.takeIf { it >= 0 && it < tokens.size } ?: 0
+            val id = tokens.getOrNull(col)?.toIntOrNull()
+            if (id != null && id > 0) {
+                outIds.add(id)
+            }
         }
-
-        return activeSessionsMap.values.toList()
     }
 
     private data class ThreadSection(val header: String, val lines: List<String>)
@@ -90,11 +158,9 @@ object DumpParser {
         var currentHeader: String? = null
         val currentLines = mutableListOf<String>()
 
-        val threadStartRegex = Regex("""(?i)^(?:Output|Input|Playback|Record|Mixer|DirectOutput|Offload|Spatializer|HwMixer)?\s*thread\s+0x[0-9a-fA-F]+.*""")
-
         for (line in lines) {
             val trimmed = line.trim()
-            if (threadStartRegex.matches(trimmed) ||
+            if (THREAD_START_REGEX.matches(trimmed) ||
                 trimmed.startsWith("Output thread", ignoreCase = true) ||
                 trimmed.startsWith("PlaybackThread", ignoreCase = true) ||
                 trimmed.startsWith("Input thread", ignoreCase = true) ||
@@ -142,8 +208,25 @@ object DumpParser {
         var inTracksSection = false
         var tableHeader: TableHeader? = null
 
-        for (line in lines) {
+        // Some Android versions put the fields of each Track on separate
+        // indented lines. Keep state, session and rate together when parsing.
+        var index = 0
+        while (index < lines.size) {
+            val line = lines[index++]
             val trimmed = line.trim()
+            if (trimmed.startsWith("Track:", ignoreCase = true)) {
+                val indent = line.length - line.trimStart().length
+                val block = StringBuilder(trimmed)
+                while (index < lines.size) {
+                    val next = lines[index]
+                    if (next.length - next.trimStart().length <= indent) break
+                    block.append(' ').append(next.trim())
+                    index++
+                }
+                parseKeyValueTrackLine(block.toString(), inActiveTracksSection, packageResolver)
+                    ?.let(sessions::add)
+                continue
+            }
 
             // Check section demarcations
             if (trimmed.startsWith("Active tracks:", ignoreCase = true) ||
@@ -236,7 +319,7 @@ object DumpParser {
             return kvSession
         }
 
-        val tokens = trimmed.split(Regex("""\s+"""))
+        val tokens = trimmed.split(WHITESPACE_REGEX)
         if (tokens.size < 3) return null
 
         // If we have a detected table header with column positions
@@ -317,7 +400,7 @@ object DumpParser {
 
         // Case 2: Line starts with pointer/id (e.g. "0x7d8... 10234 41 ...")
         // Scan for session indicators in the line
-        val sessionMatch = Regex("""\b(?:session|sess)\s*[:=]?\s*(\d+)\b""", RegexOption.IGNORE_CASE).find(rawLine)
+        val sessionMatch = SESSION_LOOSE_REGEX.find(rawLine)
         if (sessionMatch != null) {
             val sessionId = sessionMatch.groupValues[1].toIntOrNull() ?: return null
             if (sessionId <= 0) return null
@@ -326,7 +409,7 @@ object DumpParser {
                 return null
             }
 
-            val uidMatch = Regex("""\b(?:client|uid)\s*[:=]?\s*(\d+)\b""", RegexOption.IGNORE_CASE).find(rawLine)
+            val uidMatch = UID_LOOSE_REGEX.find(rawLine)
             val uid = uidMatch?.groupValues?.get(1)?.toIntOrNull()
             val sampleRate = extractSampleRateFallback(rawLine)
             val packageName = uid?.let { packageResolver?.invoke(it) }
@@ -434,7 +517,8 @@ object DumpParser {
     }
 
     private fun parseTableHeader(line: String): TableHeader {
-        val tokens = line.trim().split(Regex("""\s+"""))
+        // Multi-word column labels correspond to a single value in a row.
+        val tokens = line.trim().replace(CHN_MASK_REGEX, "ChnMask").split(WHITESPACE_REGEX)
         var sessionCol = -1
         var clientCol = -1
         var srateCol = -1

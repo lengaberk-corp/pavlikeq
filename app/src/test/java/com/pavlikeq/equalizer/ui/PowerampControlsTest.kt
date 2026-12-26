@@ -1,30 +1,13 @@
 package com.pavlikeq.equalizer.ui
 
 import com.pavlikeq.equalizer.dsp.EqBand
-import com.pavlikeq.equalizer.ui.components.poweramp.PowerampColors
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.log10
 import kotlin.math.pow
 
 class PowerampControlsTest {
-
-    @Test
-    fun testBandColorMapping() {
-        val band0Color = PowerampColors.getBandColor(0)
-        val band1Color = PowerampColors.getBandColor(1)
-
-        assertEquals(PowerampColors.BandBlue, band0Color)
-        assertEquals(PowerampColors.BandGreen, band1Color)
-
-        // Ensure 10 distinct band colors cycle safely
-        for (i in 0 until 20) {
-            val color = PowerampColors.getBandColor(i)
-            assertNotNull(color)
-        }
-    }
 
     @Test
     fun testLogarithmicFrequencyKnobMapping() {

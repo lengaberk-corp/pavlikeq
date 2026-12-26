@@ -1,9 +1,11 @@
 package com.pavlikeq.equalizer.routing
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -12,36 +14,34 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Output device categories supported by PavlikEQ for device-specific equalizer profiles.
- */
-enum class AudioOutputType(val displayName: String) {
-    SPEAKER("Speaker"),
-    WIRED_HEADPHONES("Wired Headphones"),
-    BLUETOOTH_A2DP("Bluetooth Audio"),
-    USB_HEADSET("USB Audio")
-}
-
-/**
- * Monitors real-time audio routing changes using [AudioManager.registerAudioDeviceCallback].
- *
- * Emits current output device type [AudioOutputType] and connected device name as [StateFlow]s,
- * allowing UI and DSP to adapt profiles automatically when headphones or Bluetooth devices
- * are plugged in or disconnected.
+ * Monitors real-time audio routing changes using [AudioManager.registerAudioDeviceCallback]
+ * and (on Android 12+) [AudioManager.getAudioDevicesForAttributes] to determine the
+ * actual active media output route.
  */
 class AudioDeviceManager(
     private val context: Context
 ) {
     companion object {
         private const val TAG = "AudioDeviceManager"
+
+        private val MEDIA_ATTRIBUTES: AudioAttributes by lazy {
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+        }
     }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val _currentRoute = MutableStateFlow(DeviceRoute.DEFAULT_SPEAKER)
+    val currentRoute: StateFlow<DeviceRoute> = _currentRoute.asStateFlow()
+
     private val _currentOutputType = MutableStateFlow(AudioOutputType.SPEAKER)
     val currentOutputType: StateFlow<AudioOutputType> = _currentOutputType.asStateFlow()
 
-    private val _currentDeviceName = MutableStateFlow("Built-in Speaker")
+    private val _currentDeviceName = MutableStateFlow(DeviceRoute.DEFAULT_SPEAKER.displayName)
     val currentDeviceName: StateFlow<String> = _currentDeviceName.asStateFlow()
 
     private val _currentDeviceInfo = MutableStateFlow<AudioDeviceInfo?>(null)
@@ -97,97 +97,51 @@ class AudioDeviceManager(
     }
 
     /**
-     * Inspects currently connected output sink devices and resolves the active audio route
-     * following Android's standard priority hierarchy:
-     * 1. Bluetooth (A2DP / BLE / SCO / Hearing Aid)
-     * 2. USB Headset / DAC / Accessory
-     * 3. Wired Headphones / Headset / Aux
-     * 4. Built-in Speaker
+     * Resolves the real active media output route, preferring platform-reported routing
+     * on API 31+ and falling back to connected sink device inspection on older APIs.
      */
     fun updateAudioRoute() {
         val am = audioManager ?: return
-        val devices = try {
-            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+
+        val connectedDevices = try {
+            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
         } catch (e: Exception) {
             Log.e(TAG, "Error querying audio devices: ${e.message}", e)
-            emptyArray()
+            emptyList()
         }
 
-        val sinkDevices = devices.filter { it.isSink }
-
-        // 1. Bluetooth check
-        val btDevice = sinkDevices.firstOrNull { isBluetoothDevice(it.type) }
-        if (btDevice != null) {
-            setRoute(AudioOutputType.BLUETOOTH_A2DP, btDevice)
-            return
+        val activeRoutedDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                am.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES)
+            } catch (e: Exception) {
+                Log.w(TAG, "getAudioDevicesForAttributes failed; falling back to connected devices", e)
+                emptyList()
+            }
+        } else {
+            emptyList()
         }
 
-        // 2. USB check
-        val usbDevice = sinkDevices.firstOrNull { isUsbDevice(it.type) }
-        if (usbDevice != null) {
-            setRoute(AudioOutputType.USB_HEADSET, usbDevice)
-            return
+        val route = AudioRouteResolver.resolve(
+            activeRoutedDevices = activeRoutedDevices.map(::toDescriptor),
+            connectedDevices = connectedDevices.map(::toDescriptor)
+        )
+
+        val matchedInfo = activeRoutedDevices.firstOrNull {
+            AudioRouteResolver.classifyType(it.type) == route.outputType
+        } ?: connectedDevices.firstOrNull {
+            AudioRouteResolver.classifyType(it.type) == route.outputType
         }
 
-        // 3. Wired check
-        val wiredDevice = sinkDevices.firstOrNull { isWiredDevice(it.type) }
-        if (wiredDevice != null) {
-            setRoute(AudioOutputType.WIRED_HEADPHONES, wiredDevice)
-            return
-        }
-
-        // 4. Built-in speaker fallback
-        val speakerDevice = sinkDevices.firstOrNull { isSpeakerDevice(it.type) }
-        setRoute(AudioOutputType.SPEAKER, speakerDevice)
+        _currentRoute.value = route
+        _currentOutputType.value = route.outputType
+        _currentDeviceName.value = route.displayName
+        _currentDeviceInfo.value = matchedInfo
+        Log.d(TAG, "Active audio route updated: ${route.outputType} key='${route.profileKey}' name='${route.displayName}'")
     }
 
-    private fun setRoute(type: AudioOutputType, device: AudioDeviceInfo?) {
-        val name = device?.productName?.toString()?.takeIf { it.isNotBlank() }
-            ?: type.displayName
-        _currentOutputType.value = type
-        _currentDeviceName.value = name
-        _currentDeviceInfo.value = device
-        Log.d(TAG, "Active audio route updated: $type ('$name')")
-    }
-
-    private fun isBluetoothDevice(type: Int): Boolean {
-        return when (type) {
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_SPEAKER,
-            AudioDeviceInfo.TYPE_BLE_BROADCAST,
-            AudioDeviceInfo.TYPE_HEARING_AID -> true
-            else -> false
-        }
-    }
-
-    private fun isUsbDevice(type: Int): Boolean {
-        return when (type) {
-            AudioDeviceInfo.TYPE_USB_HEADSET,
-            AudioDeviceInfo.TYPE_USB_DEVICE,
-            AudioDeviceInfo.TYPE_USB_ACCESSORY -> true
-            else -> false
-        }
-    }
-
-    private fun isWiredDevice(type: Int): Boolean {
-        return when (type) {
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            AudioDeviceInfo.TYPE_LINE_ANALOG,
-            AudioDeviceInfo.TYPE_LINE_DIGITAL,
-            AudioDeviceInfo.TYPE_AUX_LINE -> true
-            else -> false
-        }
-    }
-
-    private fun isSpeakerDevice(type: Int): Boolean {
-        return when (type) {
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
-            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> true
-            else -> false
-        }
-    }
+    private fun toDescriptor(info: AudioDeviceInfo) = SinkDeviceDescriptor(
+        type = info.type,
+        name = info.productName?.toString().orEmpty(),
+        isSink = info.isSink
+    )
 }
