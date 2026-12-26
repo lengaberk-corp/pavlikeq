@@ -1,142 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="PavlikEQ — System-wide Android equalizer powered by DynamicsProcessing">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 264" width="1200" height="264" role="img" aria-labelledby="name">
+  <title id="name">PavlikEQ — Equalizer for Android</title>
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#171816" />
-      <stop offset="65%" stop-color="#1D1E1B" />
-      <stop offset="100%" stop-color="#232421" />
+    <linearGradient id="fill" x2="0" y2="1">
+      <stop stop-color="#ff864b" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#ff864b" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="glow" cx="76%" cy="52%" r="42%">
-      <stop offset="0%" stop-color="#FF864B" stop-opacity="0.20" />
-      <stop offset="60%" stop-color="#BB4513" stop-opacity="0.06" />
-      <stop offset="100%" stop-color="#171816" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="curveFill" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FF864B" stop-opacity="0.28" />
-      <stop offset="100%" stop-color="#FF864B" stop-opacity="0.0" />
-    </linearGradient>
-    <linearGradient id="curveStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF864B" stop-opacity="0.45" />
-      <stop offset="40%" stop-color="#FF864B" stop-opacity="1.0" />
-      <stop offset="100%" stop-color="#F5F2E9" stop-opacity="0.90" />
-    </linearGradient>
-    <clipPath id="card">
-      <rect x="0" y="0" width="1200" height="320" rx="18" />
-    </clipPath>
   </defs>
-
-  <g clip-path="url(#card)">
-    <!-- Background -->
-    <rect x="0" y="0" width="1200" height="320" fill="url(#bg)" />
-    <rect x="0" y="0" width="1200" height="320" fill="url(#glow)" />
-
-    <!-- Subtle frequency grid on right -->
-    <g stroke="#363733" stroke-width="1" opacity="0.7">
-      <line x1="620" y1="54" x2="1152" y2="54" />
-      <line x1="620" y1="106" x2="1152" y2="106" />
-      <line x1="620" y1="158" x2="1152" y2="158" stroke="#50534A" stroke-dasharray="4 4" />
-      <line x1="620" y1="210" x2="1152" y2="210" />
-      <line x1="620" y1="262" x2="1152" y2="262" />
-
-      <line x1="620" y1="54" x2="620" y2="262" />
-      <line x1="708" y1="54" x2="708" y2="262" />
-      <line x1="796" y1="54" x2="796" y2="262" />
-      <line x1="884" y1="54" x2="884" y2="262" />
-      <line x1="972" y1="54" x2="972" y2="262" />
-      <line x1="1060" y1="54" x2="1060" y2="262" />
-      <line x1="1152" y1="54" x2="1152" y2="262" />
+  <rect width="1200" height="264" rx="18" fill="#171816"/>
+  <g transform="translate(24 43) scale(1.7)" fill="none" stroke="#ff864b" stroke-width="6.5" stroke-linecap="round">
+    <path d="M32 48v12 M43 37v34 M54 31v46 M65 42v24 M76 47v14"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="192" y="139" fill="#f5f2e9" font-size="78" font-weight="700" letter-spacing="-2">PavlikEQ</text>
+    <text x="196" y="184" fill="#c6c6bd" font-size="30">Equalizer for Android</text>
+  </g>
+  <g transform="translate(606 38)">
+    <path d="M0 0v156 M90 0v156 M180 0v156 M270 0v156 M360 0v156 M450 0v156 M540 0v156
+             M0 12h540 M0 144h540" stroke="#30312e"/>
+    <path d="M0 78h540" stroke="#555650" stroke-dasharray="5 6"/>
+    <path d="M0 71 C30 32 57 22 90 40 S150 88 180 103 S230 112 270 91 S310 66 360 70 S411 29 450 29 S504 64 540 48 V156 H0Z" fill="url(#fill)"/>
+    <path d="M0 71 C30 32 57 22 90 40 S150 88 180 103 S230 112 270 91 S310 66 360 70 S411 29 450 29 S504 64 540 48"
+          fill="none" stroke="#ff864b" stroke-width="4" stroke-linecap="round"/>
+    <g fill="#171816" stroke="#ff864b" stroke-width="3">
+      <circle cx="90" cy="40" r="7"/>
+      <circle cx="180" cy="103" r="7"/>
+      <circle cx="270" cy="91" r="7"/>
+      <circle cx="360" cy="70" r="7"/>
+      <circle cx="450" cy="29" r="7" stroke="#f5f2e9"/>
     </g>
-
-    <!-- Stylized frequency bars -->
-    <g fill="#FF864B" opacity="0.16">
-      <rect x="634" y="138" width="10" height="124" rx="5" />
-      <rect x="656" y="122" width="10" height="140" rx="5" />
-      <rect x="678" y="114" width="10" height="148" rx="5" />
-      <rect x="700" y="124" width="10" height="138" rx="5" />
-      <rect x="722" y="140" width="10" height="122" rx="5" />
-      <rect x="744" y="156" width="10" height="106" rx="5" />
-      <rect x="766" y="170" width="10" height="92" rx="5" />
-      <rect x="788" y="176" width="10" height="86" rx="5" />
-      <rect x="810" y="168" width="10" height="94" rx="5" />
-      <rect x="832" y="154" width="10" height="108" rx="5" />
-      <rect x="854" y="144" width="10" height="118" rx="5" />
-      <rect x="876" y="132" width="10" height="130" rx="5" />
-      <rect x="898" y="118" width="10" height="144" rx="5" />
-      <rect x="920" y="124" width="10" height="138" rx="5" />
-      <rect x="942" y="138" width="10" height="124" rx="5" />
-      <rect x="964" y="128" width="10" height="134" rx="5" />
-      <rect x="986" y="110" width="10" height="152" rx="5" />
-      <rect x="1008" y="96" width="10" height="166" rx="5" />
-      <rect x="1030" y="100" width="10" height="162" rx="5" />
-      <rect x="1052" y="112" width="10" height="150" rx="5" />
-      <rect x="1074" y="124" width="10" height="138" rx="5" />
-      <rect x="1096" y="114" width="10" height="148" rx="5" />
-      <rect x="1118" y="106" width="10" height="156" rx="5" />
-      <rect x="1140" y="116" width="10" height="146" rx="5" />
+    <g text-anchor="middle" fill="#b4b5ab" font-family="monospace" font-size="17">
+      <text x="0" y="184">20</text>
+      <text x="90" y="184">63</text>
+      <text x="180" y="184">200</text>
+      <text x="270" y="184">630</text>
+      <text x="360" y="184">2k</text>
+      <text x="450" y="184">6.3k</text>
+      <text x="540" y="184">20k</text>
     </g>
-
-    <!-- Target response curve fill + stroke -->
-    <path d="M620,148 C655,108 690,104 726,134 C762,164 788,188 824,174 C860,160 886,112 924,122 C962,132 986,88 1028,94 C1068,100 1106,120 1152,102 L1152,262 L620,262 Z" fill="url(#curveFill)" />
-    <path d="M620,148 C655,108 690,104 726,134 C762,164 788,188 824,174 C860,160 886,112 924,122 C962,132 986,88 1028,94 C1068,100 1106,120 1152,102" fill="none" stroke="url(#curveStroke)" stroke-width="3.5" stroke-linecap="round" />
-
-    <!-- Control node markers (computed directly on cubic Bezier segments) -->
-    <g>
-      <circle cx="672.6" cy="114.8" r="6" fill="#171816" stroke="#FF864B" stroke-width="3" />
-      <circle cx="795.7" cy="177.5" r="6" fill="#171816" stroke="#FF864B" stroke-width="3" />
-      <circle cx="908.7" cy="121.0" r="6" fill="#171816" stroke="#FF864B" stroke-width="3" />
-      <circle cx="1023.0" cy="93.5" r="6" fill="#171816" stroke="#F5F2E9" stroke-width="3" />
-    </g>
-
-    <!-- Frequency axis labels -->
-    <g fill="#B4B5AB" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" opacity="0.85">
-      <text x="620" y="282">31</text>
-      <text x="698" y="282">125</text>
-      <text x="786" y="282">500</text>
-      <text x="876" y="282">1k</text>
-      <text x="964" y="282">4k</text>
-      <text x="1050" y="282">8k</text>
-      <text x="1128" y="282">20k</text>
-    </g>
-
-    <!-- App Icon Mark (exact PavlikEQ ic_signal geometry) -->
-    <g transform="translate(64, 62)">
-      <rect x="0" y="0" width="84" height="84" rx="22" fill="#232421" stroke="#363733" stroke-width="1.5" />
-      <g transform="translate(-12, -12) scale(1.0)">
-        <path d="M32,48 V60 M43,37 V71 M54,31 V77 M65,42 V66 M76,47 V61"
-              fill="none" stroke="#FF864B" stroke-width="6.5" stroke-linecap="round" />
-      </g>
-    </g>
-
-    <!-- Eyebrow label -->
-    <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-      <text x="168" y="88" fill="#FF864B" font-size="13" font-weight="700" letter-spacing="2.2">ANDROID SYSTEM EQUALIZER</text>
-      <!-- Main title -->
-      <text x="166" y="136" fill="#F5F2E9" font-size="54" font-weight="800" letter-spacing="-1.6">PavlikEQ</text>
-
-      <!-- Tagline -->
-      <text x="64" y="198" fill="#F5F2E9" font-size="22" font-weight="500" opacity="0.92">
-        Precision 32-band DSP powered by DynamicsProcessing
-      </text>
-      <text x="64" y="228" fill="#B4B5AB" font-size="15.5" font-weight="400">
-        Unified auto-headroom · 6,033 offline AutoEQ profiles · Per-device routing
-      </text>
-
-      <!-- Compact spec pills -->
-      <g transform="translate(64, 254)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">
-        <rect x="0" y="0" width="96" height="28" rx="14" fill="#232421" stroke="#363733" />
-        <text x="48" y="18.5" fill="#F5F2E9" text-anchor="middle">API 28–34</text>
-
-        <rect x="108" y="0" width="84" height="28" rx="14" fill="#232421" stroke="#363733" />
-        <text x="150" y="18.5" fill="#F5F2E9" text-anchor="middle">Kotlin</text>
-
-        <rect x="204" y="0" width="144" height="28" rx="14" fill="#232421" stroke="#363733" />
-        <text x="276" y="18.5" fill="#F5F2E9" text-anchor="middle">Jetpack Compose</text>
-
-        <rect x="360" y="0" width="112" height="28" rx="14" fill="#232421" stroke="#FF864B" stroke-opacity="0.45" />
-        <text x="416" y="18.5" fill="#FF864B" text-anchor="middle">Open Beta</text>
-      </g>
-    </g>
-
-    <!-- Subtle outer border -->
-    <rect x="0.75" y="0.75" width="1198.5" height="318.5" rx="17.25" fill="none" stroke="#363733" stroke-width="1.5" />
   </g>
 </svg>

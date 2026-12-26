@@ -12,3 +12,8 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+*.p12
+*.pass
+*.apk
+*.apk.sha256
+*.apk.idsig

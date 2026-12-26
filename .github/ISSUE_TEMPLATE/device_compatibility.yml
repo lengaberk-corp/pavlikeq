@@ -1,12 +1,12 @@
 name: Device compatibility report
-description: Share real-hardware beta test results for a phone, Android version, or OEM skin.
+description: Report how PavlikEQ works with your phone, player and headphones.
 title: "[Device]: "
 labels: ["compatibility"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping validate PavlikEQ on physical hardware! See `COMPATIBILITY.md` for what we are currently verifying.
+        Play a track and toggle the EQ before filling out this report.
   - type: input
     id: device
     attributes:

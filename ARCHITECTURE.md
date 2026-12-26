@@ -1,55 +1,19 @@
-# Architecture
+# How PavlikEQ applies a profile
 
-PavlikEQ is a single-module Android application written in Kotlin with Jetpack Compose. It intentionally uses Android's built-in `DynamicsProcessing` audio effect rather than a custom native C++/Rust DSP engine, minimizing compatibility risk and battery usage while preserving the target sound.
+![Player sessions and output settings feed the foreground service, which updates DynamicsProcessing](docs/assets/architecture.svg)
 
-## High-Level Data Flow
+The app has one Android module. [EqualizerService](app/src/main/java/com/pavlikeq/equalizer/service/EqualizerService.kt) runs in the foreground and tracks two things independently. A change of player determines which sessions get an effect. A change of output determines which settings to use.
 
-<div align="center">
-  <img src="docs/assets/architecture.svg" alt="PavlikEQ architecture and data flow diagram" width="100%" />
-</div>
+## Finding sessions
 
-## Key Components
+`AudioSessionReceiver` forwards open and close broadcasts. `AudioPlaybackCallback` wakes the tracker when playback changes. With permission, the tracker can also read `dumpsys media.audio_flinger`. It tries the Shizuku user service first, then the legacy Shizuku process API, then direct execution with `DUMP`.
 
-### 1. DSP Engine (`com.pavlikeq.equalizer.dsp`)
-- `EqConfig.kt` & `EqBand.kt`: immutable configuration model, presets, unified headroom computation, and 32-band native cutoff mapping (`sqrt(f[i] * f[i+1])` upper-edge frequencies).
-- `FilterResponse.kt`: two target-curve projection modes:
-  - `CLASSIC` (default): raised-cosine interpolation + log-linear bass/treble tilt.
-  - `RBJ_COOKBOOK`: analytical RBJ Audio EQ Cookbook peaking/low-shelf/high-shelf magnitude evaluation projected onto 32 fixed bands, with narrow-peak preservation between bins.
-- `DynamicsProcessingEngine.kt`: manages one `DynamicsProcessing` instance per attached audio session ID.
-  - Atomic `reconcileSessions(targetPositiveIds)` prevents double equalization between global session `0` and individual player sessions.
-  - Attaches `setControlStatusListener` and `setEnableStatusListener` with stale-callback guards.
-  - Applies cuts and gain reductions before boosts to prevent transient clipping.
-- `DspRecoveryPolicy.kt`: pure-Kotlin exponential backoff guard (5 attempts: `500 ms → 1 s → 2 s → 4 s → 8 s`, `15 s` delay cap, `60 s` cooldown) preventing infinite reconnect loops when `audioserver` rejects or revokes control.
-- `PlaybackAnalyzer.kt`: FFT magnitude binning, waveform zero-crossing trigger/filter, and time-constant-based ballistics for the visualizer.
+[DumpParser](app/src/main/java/com/pavlikeq/equalizer/interception/DumpParser.kt) ignores recording threads. It distinguishes active playback from sessions that still exist but are paused. [SessionRegistry](app/src/main/java/com/pavlikeq/equalizer/interception/SessionRegistry.kt) combines these observations with broadcasts. A session discovered through dumps must be missing from three consecutive successful polls for at least six seconds before removal. This keeps short buffering pauses from switching the EQ to the global mix.
 
-### 2. Session Interception (`com.pavlikeq.equalizer.interception`)
-- `AudioSessionReceiver.kt`: listens for `OPEN/CLOSE_AUDIO_EFFECT_CONTROL_SESSION`.
-- `SessionRegistry.kt`: pure-Kotlin state machine with injectable clock:
-  - Broadcast sessions stay alive while active or paused in AudioFlinger (`knownOutputSessionIds`), or indefinitely when dumpsys is unavailable until explicit `CLOSE`.
-  - Dump sessions require both `DUMP_MISS_THRESHOLD` (3) consecutive misses and `DUMP_SESSION_TTL_MS` (6,000 ms) elapsed before removal.
-- `DumpParser.kt`: precompiled regex parser supporting Android 11–14 table and key-value `dumpsys media.audio_flinger` formats while ignoring input/record threads.
-- `AudioSessionTracker.kt`: adaptive coroutine poller woken immediately by `AudioPlaybackCallback`, broadcasts, or manual refresh. Backs off to 8 s when idle and 15 s when dump permission is unavailable.
-- `ShizukuHelper.kt` & `ShizukuDumpService.kt` (`IShizukuDumpService.aidl`):
-  1. Primary: official persistent `Shizuku.UserService` (avoids spawning processes or using private reflection per poll).
-  2. Fallback 1: cached reflective `Shizuku.newProcess` (retained until UserService is verified across physical devices).
-  3. Fallback 2: direct `Runtime.exec("dumpsys media.audio_flinger")` when `android.permission.DUMP` is granted via ADB/root.
-  4. Fallback 3: graceful `null` (relies on broadcasts + session `0`).
+[DynamicsProcessingEngine](app/src/main/java/com/pavlikeq/equalizer/dsp/DynamicsProcessingEngine.kt) attaches one effect per player session. When there are no player IDs, it falls back to session 0. Switching between these modes avoids applying EQ twice. If Android revokes control, the engine retries after 0.5, 1, 2, 4 and 8 seconds, then waits a minute before allowing another round.
 
-### 3. Device Routing & Persistence (`com.pavlikeq.equalizer.routing`, `com.pavlikeq.equalizer.data`)
-- `AudioRouteResolver.kt`: pure-Kotlin resolver that prioritizes `activeRoutedDevices` (API 31+ `getAudioDevicesForAttributes(USAGE_MEDIA)`) over the raw connected device list.
-- `AudioDeviceManager.kt`: monitors `AudioDeviceCallback` and publishes `DeviceRoute` (`SPEAKER`, `WIRED_HEADPHONES`, `USB_HEADSET`, `BLUETOOTH_A2DP`, `OTHER`).
-- `ConfigStore.kt` & `ConfigCodec`:
-  - Independent profiles stored under `device/<profileKey>`.
-  - Migrates legacy v1 `"current"` config once to the first active device while leaving subsequent devices independent (so Bluetooth AutoEQ never leaks to wired headphones).
-  - Performs JSON encoding and `SharedPreferences.apply()` on a dedicated single-threaded IO dispatcher with 120 ms debouncing so slider drags never block the UI thread.
-  - Embeds selected AutoEQ gain arrays directly in each snapshot so DSP restoration never waits on the catalogue.
+## Changing outputs or settings
 
-### 4. Foreground Service & UI (`com.pavlikeq.equalizer.service`, `com.pavlikeq.equalizer.ui`)
-- `EqualizerService.kt`: `foregroundServiceType="mediaPlayback"` service tying together `ConfigStore`, `AudioDeviceManager`, `AudioSessionTracker`, and `DynamicsProcessingEngine`. Coalesces rapid config updates (`conflate` + 20 ms gap on `Dispatchers.Default`).
-- Jetpack Compose UI (`EqualizerScreen`, `ManualControls`, `LibraryPages`, `ResponseChart`, `PlaybackPanel`, `SpectrumVisualizer`, `PlaybackDrawing`).
+[AudioRouteResolver](app/src/main/java/com/pavlikeq/equalizer/routing/AudioRouteResolver.kt) converts the [current output](COMPATIBILITY.md) into a profile key. [ConfigStore](app/src/main/java/com/pavlikeq/equalizer/data/ConfigStore.kt) stores JSON under `device/<profileKey>`. It migrates the old `current` setting to the first output only. Each saved setup includes the AutoEQ gains so the service can restore it while the catalogue loads.
 
-## Related Documentation
-
-- [DSP.md](DSP.md) — signal chain, headroom math, response modes, and P2 feasibility.
-- [COMPATIBILITY.md](COMPATIBILITY.md) — Android API requirements, hardware validation status, and known limitations.
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — build environment, testing, debugging, and AutoEQ rebuild workflow.
+Moving a slider updates the in-memory configuration immediately. The service leaves 20 ms between [effect updates](DSP.md) and takes the newest value from `StateFlow`. The store waits 120 ms for edits to settle before writing to preferences on a background thread.

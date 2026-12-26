@@ -1,35 +1,33 @@
-# Compatibility
+# Device and player compatibility
 
-## Supported Android Versions
+PavlikEQ requires Android 9 (API 28) or newer. It uses Android’s `DynamicsProcessing` effect. The phone, player and output route all affect whether the EQ is audible.
 
-- **Minimum SDK:** Android 9.0 (API 28) — required for `android.media.audiofx.DynamicsProcessing`.
-- **Target / Compile SDK:** Android 14 (API 34).
-- **Per-device active route detection:** Uses `AudioManager.getAudioDevicesForAttributes` on Android 12+ (API 31+). On API 28–30, falls back to inspecting connected output sink devices.
+## If you hear no change
 
-## Session Interception Modes
+1. Start a track, select **Больше баса** and toggle the power button. Check that the output under the app name matches what you are listening to.
+2. Open **Звук → Аудиосеансы**. PavlikEQ listens for player broadcasts by default. If no session is available, it tries the global mix (session 0), which some devices ignore.
+3. If the player is missing, start [Shizuku](https://shizuku.rikka.app/) and tap **Подключить Shizuku**. You can also grant `DUMP` from a computer with ADB.
 
-| Mode | Required Permission / Setup | Typical Coverage |
-| --- | --- | --- |
-| **Standard Broadcasts** | None | Players emitting `OPEN_AUDIO_EFFECT_CONTROL_SESSION` (e.g., Spotify, Deezer). |
-| **Shizuku (`UserService` primary + reflection fallback)** | Shizuku running & authorized | Players that omit broadcasts (detected via `dumpsys media.audio_flinger`). |
-| **Direct `DUMP` Permission** | `adb shell pm grant com.pavlikeq.equalizer android.permission.DUMP` | Same as Shizuku without running Shizuku manager. |
-| **Global Mix Fallback (session `0`)** | None | Used automatically when no specific session is active; behavior varies significantly across OEM HALs. |
+```sh
+adb shell pm grant com.pavlikeq.equalizer android.permission.DUMP
+```
 
-## Hardware Testing Status
+Both methods let the app look up session IDs in AudioFlinger. To remove the ADB grant, run `adb shell pm revoke com.pavlikeq.equalizer android.permission.DUMP`.
 
-> **Important Beta Notice:** This hardening pass was developed and validated **without a connected physical Android device** (`adb devices` was empty in the build environment).
+Direct or offloaded playback may bypass effects even when the session appears. If the player has an audio offload setting, try turning it off and restarting playback.
 
-The following items have **NOT** been verified on real hardware yet and require community beta testing before a stable `1.0` release (please submit findings using the [Device compatibility report](.github/ISSUE_TEMPLATE/device_compatibility.yml) template):
+## Which settings load?
 
-- `Shizuku.UserService` binding, stability, and `dumpsys media.audio_flinger` throughput on Android 11–15 devices (including MagicOS / EMUI, One UI, MIUI/HyperOS, Pixel OS).
-- `DynamicsProcessing` `setControlStatusListener` / `setEnableStatusListener` recovery behavior after real `audioserver` crashes or OEM battery killers.
-- Real-world CPU, RAM, and battery consumption during idle and continuous 15+ minute playback.
-- Audible smoothness during per-device profile switching (Bluetooth ↔ Wired ↔ USB DAC ↔ Speaker) and preset changes.
-- Subjective A/B listening comparison of `CLASSIC` vs `RBJ_COOKBOOK` response curve modes.
-- OEM-specific `AudioFlinger` dump formats beyond the fixtures in `DumpParserTest.kt`.
+On Android 13 and newer, PavlikEQ asks Android for the active media output. On Android 9 through 12L, or when Android returns no route, it picks the first available category in this order.
 
-## Known Limitations
+1. Bluetooth
+2. USB
+3. Wired headphones
+4. Other outputs
+5. Built-in speaker
 
-- Some OEM audio stacks ignore or limit global session `0` effects, or bypass `DynamicsProcessing` on direct/offload/spatializer tracks.
-- `Visualizer(0)` requires `RECORD_AUDIO` permission and may fail or return zeros on DRM-protected playback.
-- `Shizuku.newProcess` reflection fallback is still retained alongside `Shizuku.UserService` until `UserService` is confirmed across target devices.
+If several devices are connected, the fallback can pick the wrong one. Disconnect unused outputs and check the name again. Wired headphones share a profile. Bluetooth and USB profiles use the device name, so two devices with the same name can share settings.
+
+## Device reports
+
+Hardware coverage is still limited. [Report a device](https://github.com/lengaberk-corp/pavlikeq/issues/new?template=device_compatibility.yml) with the model, Android version, player, output and session detection method. It helps to know whether the sound changes after pausing, switching outputs or locking the phone.

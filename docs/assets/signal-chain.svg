@@ -1,73 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 220" width="1120" height="220" role="img" aria-label="PavlikEQ DynamicsProcessing signal chain diagram">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#FF864B" />
-    </marker>
-    <style>
-      .label { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 700; fill: #FF864B; letter-spacing: 1.4px; }
-      .step { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #FF864B; }
-      .stepMuted { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #B4B5AB; }
-      .title { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14.5px; font-weight: 700; fill: #F5F2E9; }
-      .sub { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #B4B5AB; }
-      .box { fill: #232421; stroke: #363733; stroke-width: 1.5; }
-      .boxActive { fill: #232421; stroke: #FF864B; stroke-width: 1.6; }
-      .boxMuted { fill: #1B1C19; stroke: #50534A; stroke-width: 1.4; stroke-dasharray: 4 4; }
-    </style>
-  </defs>
-
-  <rect x="0" y="0" width="1120" height="220" rx="16" fill="#171816" stroke="#363733" stroke-width="1.5" />
-  <text x="32" y="38" class="label">SIGNAL CHAIN · VARIANT_FAVOR_FREQUENCY_RESOLUTION (STEREO)</text>
-
-  <!-- Input -->
-  <rect x="32" y="68" width="142" height="96" rx="12" class="boxMuted" />
-  <text x="48" y="102" class="title">Input Audio</text>
-  <text x="48" y="124" class="sub">session N</text>
-  <text x="48" y="140" class="sub">or fallback 0</text>
-
-  <!-- Stage 1 -->
-  <rect x="206" y="68" width="166" height="96" rx="12" class="boxActive" />
-  <text x="222" y="92" class="step">STAGE 01</text>
-  <text x="222" y="114" class="title">Input Gain</text>
-  <text x="222" y="134" class="sub">preamp − headroom</text>
-  <text x="222" y="150" class="sub">[-60, +20] dB</text>
-
-  <!-- Stage 2 -->
-  <rect x="404" y="68" width="184" height="96" rx="12" class="boxActive" />
-  <text x="420" y="92" class="step">STAGE 02</text>
-  <text x="420" y="114" class="title">Pre-EQ (32 bands)</text>
-  <text x="420" y="134" class="sub">20 Hz – 20 kHz</text>
-  <text x="420" y="150" class="sub">Classic / RBJ mode</text>
-
-  <!-- Stage 3 -->
-  <rect x="620" y="68" width="164" height="96" rx="12" class="boxMuted" />
-  <text x="636" y="92" class="stepMuted">STAGE 03 · OFF</text>
-  <text x="636" y="114" class="title">Wideband MBC</text>
-  <text x="636" y="134" class="sub">1 band @ 20 kHz</text>
-  <text x="636" y="150" class="sub">future compressor</text>
-
-  <!-- Stage 4 -->
-  <rect x="816" y="68" width="164" height="96" rx="12" class="boxActive" />
-  <text x="832" y="92" class="step">STAGE 04</text>
-  <text x="832" y="114" class="title">Limiter</text>
-  <text x="832" y="134" class="sub">−1.0 dBFS · 10:1</text>
-  <text x="832" y="150" class="sub">1 ms / 60 ms</text>
-
-  <!-- Output -->
-  <rect x="1012" y="68" width="76" height="96" rx="12" class="boxMuted" />
-  <text x="1050" y="112" class="title" text-anchor="middle">Out</text>
-  <text x="1050" y="132" class="sub" text-anchor="middle">mix</text>
-
-  <!-- Arrows -->
-  <g fill="none" stroke="#FF864B" stroke-width="2">
-    <line x1="174" y1="116" x2="202" y2="116" marker-end="url(#arr)" />
-    <line x1="372" y1="116" x2="400" y2="116" marker-end="url(#arr)" />
-    <line x1="588" y1="116" x2="616" y2="116" marker-end="url(#arr)" />
-    <line x1="784" y1="116" x2="812" y2="116" marker-end="url(#arr)" />
-    <line x1="980" y1="116" x2="1008" y2="116" marker-end="url(#arr)" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 188" width="1000" height="188" role="img" aria-labelledby="name">
+  <title id="name">Audio flows through input gain, EQ, a bypassed compressor and an optional limiter.</title>
+  <rect width="1000" height="188" rx="16" fill="#171816"/>
+  <g fill="#232421" stroke-width="1.5" stroke="#484942">
+    <rect x="28" y="28" width="206" height="132" rx="12"/>
+    <rect x="274" y="28" width="206" height="132" rx="12"/>
+    <rect x="520" y="28" width="206" height="132" rx="12" stroke-dasharray="6 4" fill="none"/>
+    <rect x="766" y="28" width="206" height="132" rx="12"/>
   </g>
-
-  <!-- Footer note -->
-  <text x="32" y="196" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#B4B5AB">
-    Update order: input gain reductions &amp; negative band deltas are applied before boosts to avoid transient clipping.
-  </text>
+  <path d="M234 94h34m-9 -6 9 6 -9 6 M480 94h34m-9 -6 9 6 -9 6 M726 94h34m-9 -6 9 6 -9 6"
+        stroke="#ff864b" stroke-width="2.5" fill="none"/>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+    <g fill="#f5f2e9" font-size="19" font-weight="bold">
+      <text x="131" y="72">Input gain</text>
+      <text x="377" y="72">32-band EQ</text>
+      <text x="623" y="72">Compressor</text>
+      <text x="869" y="72">Limiter</text>
+    </g>
+    <g fill="#b4b5ab" font-size="16">
+      <text x="131" y="104">Preamp minus</text>
+      <text x="131" y="128">headroom</text>
+      <text x="377" y="104">Manual + AutoEQ</text>
+      <text x="377" y="128">20 Hz to 20 kHz</text>
+      <text x="623" y="104">One band</text>
+      <text x="623" y="128">Off by default</text>
+      <text x="869" y="104">−1 dBFS at 10:1</text>
+      <text x="869" y="128">1 ms / 60 ms</text>
+    </g>
+  </g>
 </svg>

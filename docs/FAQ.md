@@ -1,43 +1,25 @@
-# Frequently Asked Questions (FAQ)
+# Frequently asked questions
 
-## General
+## Can I use the EQ offline?
 
-### Does PavlikEQ require root?
-No. PavlikEQ attaches Android's built-in `DynamicsProcessing` audio effect directly to active audio sessions (or global session `0`). Optional [Shizuku](https://shizuku.rikka.app/) or an ADB-granted `DUMP` permission improves detection of players that do not send standard AudioEffect broadcasts, without requiring root.
+Yes. The APK includes the [AutoEq catalogue](../app/src/main/assets/autoeq.tsv). Select a model in **AutoEQ** and adjust the strength. At 50%, a +4 dB correction becomes +2 dB. Your manual settings still apply.
 
-### Why is the app UI in Russian while docs are in English?
-The initial UI strings and presets were written in Russian for the project's first release. Project documentation is kept in English so external contributors and beta testers can collaborate easily.
+## Why did the music get quieter?
 
-### Is AutoEQ downloaded at runtime?
-No. All **6,033** headphone profiles from `jaakkopasanen/AutoEq` are bundled offline in `app/src/main/assets/autoeq.tsv`. The app works completely offline for EQ and AutoEQ.
+A boost can push the signal above full scale. **Звук → Авто-headroom** reduces the input level to compensate. For example, if the highest point on the curve is +6 dB and the preamp is already at −4 dB, the app takes off another 2 dB. The [signal chain](../DSP.md) explains how the limiter fits in.
 
-## Permissions & Shizuku
+## What does the RBJ switch do?
 
-### Why does PavlikEQ ask for `RECORD_AUDIO`?
-Android requires `RECORD_AUDIO` to attach `android.media.audiofx.Visualizer(0)` for reading live FFT and waveform data from the output mix. PavlikEQ **never records, saves, or transmits microphone audio**. The visualizer permission is optional — EQ processing works without it.
+It changes the shape of the manual EQ curve, especially around narrow peaks and the bass and treble shelves. Toggle **Аналитическая кривая RBJ** under **Звук** and compare the two curves in **АЧХ**.
 
-### Why might I need Shizuku or ADB `DUMP` permission?
-Some media players do not broadcast `OPEN_AUDIO_EFFECT_CONTROL_SESSION` when starting playback. Without broadcasts, PavlikEQ falls back to global session `0`, which many OEM audio stacks handle inconsistently or ignore. Granting `DUMP` via ADB (`adb shell pm grant com.pavlikeq.equalizer android.permission.DUMP`) or connecting Shizuku lets PavlikEQ read `dumpsys media.audio_flinger` to find the exact active session ID.
+## Why does the app ask for microphone access?
 
-### Does Shizuku run arbitrary commands?
-No. `ShizukuDumpService` runs only `dumpsys media.audio_flinger` with a strict 3-second timeout and a 512 KB output cap. It does not accept commands from intents or external apps.
+Android requires the audio recording permission for live visualization of the output mix. You can decline and still use the EQ. Some protected streams return a flat display even with permission. Check the sound by switching the EQ off and on.
 
-## Audio & DSP
+## Do I need root or Shizuku?
 
-### What is the difference between `CLASSIC` and `RBJ_COOKBOOK` response modes?
-- **`CLASSIC` (default):** Raised-cosine interpolation across `log2(f)` with log-linear Bass/Treble tilt ramps. Preserves exact sound parity with earlier PavlikEQ versions.
-- **`RBJ_COOKBOOK` (opt-in):** Evaluates analytical RBJ Audio EQ Cookbook peaking and Butterworth Low/High Shelf magnitude responses at a 96 kHz reference rate (reducing high-frequency cramping near 10–20 kHz) and preserves narrow high-Q peaks between bins.
+No. Try playing music first. If you hear no difference, follow the [player detection steps](../COMPATIBILITY.md).
 
-Both modes project their target curve onto the 32 fixed pre-EQ bands of `DynamicsProcessing` — neither runs custom per-sample IIR biquads.
+## Can I reuse a setup on another output?
 
-### How does Auto-Headroom prevent clipping?
-PavlikEQ calculates a single unified peak over the **combined** curve (manual EQ + Bass/Treble + AutoEQ + Preamp) and attenuates the input gain stage by `max(0, combinedPeakDb)` when enabled. If you already lowered Preamp enough to cover the peak, no extra attenuation is added. Turning Auto-Headroom off passes Preamp directly and displays a clipping warning in the **Звук** (Sound) tab whenever `combinedPeakDb > 0 dB`.
-
-### Why don't my Bluetooth AutoEQ settings leak onto wired headphones or the speaker?
-`ConfigStore` stores independent profiles under `device/<profileKey>`. On Android 12+ (API 31+), `AudioDeviceManager` uses `getAudioDevicesForAttributes(USAGE_MEDIA)` to follow the real active output route. Upgrading from legacy v1 configs migrates settings once to the first active device while leaving other outputs independent.
-
-### Why is the visualizer flat or showing zeros on some apps?
-`Visualizer(0)` may return zeros or fail on DRM-protected media streams (depending on the streaming app and Android OEM HAL). This does not necessarily mean EQ processing is disabled.
-
-### Does PavlikEQ support impulse responses (FIR convolver) or true-peak oversampled limiting?
-Not inside `DynamicsProcessing`. Android's built-in effect does not expose a convolution stage or oversampling. See [DSP.md](../DSP.md) for the full feasibility analysis and potential future native DSP roadmap.
+Save the current settings in **Конфиги**, switch outputs, then tap **Применить** on the saved setup. The copy includes the AutoEQ curve. You can keep editing it without changing the saved setup until you choose **Перезаписать**.

@@ -15,13 +15,13 @@
 ## Shizuku Security Model
 
 - `ShizukuProvider` is exported with `android.permission.INTERACT_ACROSS_USERS_FULL` as required by Shizuku.
-- `ShizukuDumpService` runs in a non-daemon Shizuku-managed process solely to execute `dumpsys media.audio_flinger` with a strict output cap (512 KB) and timeout (3 s).
+- `ShizukuDumpService` runs in a non-daemon Shizuku-managed process solely to execute `dumpsys media.audio_flinger` and reads up to 524,288 characters of output.
 - The app never accepts arbitrary shell commands from intents or external callers.
 
-## Release Hygiene
+## Release signing
 
-- Do not commit release signing keystores (`.jks`, `.keystore`), `keystore.properties`, `local.properties`, or personal device dumps.
-- `app/proguard-rules.pro` includes keep rules for Shizuku AIDL stubs and annotations. Note that `app/build.gradle.kts` currently sets `isMinifyEnabled = false` for `release` builds; R8/ProGuard shrinking and verification on physical devices remain on the pre-`1.0` checklist.
+- Do not commit release signing keystores (`.p12`, `.jks`, `.keystore`), passwords, `keystore.properties`, `local.properties`, or personal device dumps.
+- `app/proguard-rules.pro` includes keep rules for Shizuku AIDL stubs and annotations. Release builds currently ship without minification. See the [signing instructions](docs/DEVELOPMENT.md#sign-a-release).
 
 ## Reporting a Vulnerability
 
