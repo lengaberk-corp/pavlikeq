@@ -26,7 +26,7 @@ input    = clamp(preamp − headroom, −60, +20)
 
 For example, a +5 dB manual boost and a −3 dB headphone correction at the same frequency leave +2 dB. If that is the highest point, a −2 dB preamp already covers it. The app leaves the preamp alone.
 
-When you switch presets, the engine applies cuts before boosts to reduce temporary peaks. Turning off automatic headroom leaves the preamp unchanged and shows a warning under **Звук** if the calculated peak exceeds 0 dB.
+When you switch presets, the engine applies cuts before boosts to reduce temporary peaks. Turning off automatic headroom leaves the preamp unchanged and shows a warning under **Sound** if the calculated peak exceeds 0 dB.
 
 ## Dynamics
 

@@ -100,21 +100,21 @@ internal fun PlaybackPanel(height: Dp, autoEq: Boolean, headroomDb: Float = 0f, 
                         if (it && !granted) permission.launch(Manifest.permission.RECORD_AUDIO)
                         overlay = it
                     }) {
-                        Icon(Icons.Rounded.GraphicEq, "Наложить спектр на АЧХ",
+                        Icon(Icons.Rounded.GraphicEq, "Overlay spectrum on EQ curve",
                             tint = if (overlay) Rust else Graphite)
                     }
                 } else {
                     IconButton(onClick = { expanded = !expanded }) {
                         Icon(if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                            if (expanded) "Свернуть" else "На весь экран", tint = Cream)
+                            if (expanded) "Exit fullscreen" else "Fullscreen", tint = Cream)
                     }
                 }
             }
             if (response && (autoEq || headroomDb > 0.05f)) {
                 val legend = buildString {
-                    append("Итоговая АЧХ · дБ")
+                    append("Total EQ · dB")
                     if (autoEq) append("   ┄ AutoEQ")
-                    if (headroomDb > 0.05f) append("   Headroom ${(-headroomDb).db()} дБ")
+                    if (headroomDb > 0.05f) append("   Headroom ${(-headroomDb).db()} dB")
                 }
                 Text(legend, Modifier.padding(start = 14.dp, end = 14.dp),
                     fontSize = 11.sp, color = Graphite, maxLines = 1)
@@ -131,14 +131,14 @@ internal fun PlaybackPanel(height: Dp, autoEq: Boolean, headroomDb: Float = 0f, 
                         if (response && !playback.failed) chart()
                     }
                     else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Для визуализации нужен доступ к аудио", fontSize = 13.sp,
+                        Text("Audio access is required for visualization", fontSize = 13.sp,
                             color = if (response) Graphite else Muted)
                         TextButton(onClick = {
                             if (denied) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.parse("package:${context.packageName}")))
                             else permission.launch(Manifest.permission.RECORD_AUDIO)
                         }) {
-                            Text(if (denied) "Открыть настройки" else "Разрешить",
+                            Text(if (denied) "Open settings" else "Allow",
                                 color = if (response) Rust else Signal)
                         }
                     }

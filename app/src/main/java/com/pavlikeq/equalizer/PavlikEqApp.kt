@@ -20,7 +20,7 @@ class PavlikEqApp : Application() {
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW)
-        channel.description = "Состояние и управление эквалайзером"
+        channel.description = "Equalizer status and controls"
         channel.setShowBadge(false)
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }

@@ -4,9 +4,9 @@ PavlikEQ requires Android 9 (API 28) or newer. It uses Android’s `DynamicsProc
 
 ## If you hear no change
 
-1. Start a track, select **Больше баса** and toggle the power button. Check that the output under the app name matches what you are listening to.
-2. Open **Звук → Аудиосеансы**. PavlikEQ listens for player broadcasts by default. If no session is available, it tries the global mix (session 0), which some devices ignore.
-3. If the player is missing, start [Shizuku](https://shizuku.rikka.app/) and tap **Подключить Shizuku**. You can also grant `DUMP` from a computer with ADB.
+1. Start a track, select **Bass boost** and toggle the power button. Check that the output under the app name matches what you are listening to.
+2. Open **Sound → Audio sessions**. PavlikEQ listens for player broadcasts by default. If no session is available, it tries the global mix (session 0), which some devices ignore.
+3. If the player is missing, start [Shizuku](https://shizuku.rikka.app/) and tap **Connect Shizuku**. You can also grant `DUMP` from a computer with ADB.
 
 ```sh
 adb shell pm grant com.pavlikeq.equalizer android.permission.DUMP

@@ -21,7 +21,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 
 internal enum class PlaybackMode(val title: String) {
-    RESPONSE("АЧХ"), SPECTRUM("Спектр"), WAVE("Волна"), ORBIT("Орбита")
+    RESPONSE("Curve"), SPECTRUM("Spectrum"), WAVE("Wave"), ORBIT("Orbit")
 }
 
 internal const val SPECTRUM_START_HZ = 50f
@@ -84,9 +84,9 @@ internal fun SpectrumVisualizer(mode: PlaybackMode, state: PlaybackState, modifi
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
             state.failed -> TextButton(onClick = { state.attempt++ }) {
-                Text("Нет доступа к звуку · Повторить", color = if (overlay) Rust else Signal)
+                Text("No audio access · Retry", color = if (overlay) Rust else Signal)
             }
-            !overlay && state.silent -> Text("Ожидание звука", color = Muted, fontSize = 13.sp)
+            !overlay && state.silent -> Text("Waiting for audio", color = Muted, fontSize = 13.sp)
             else -> Canvas(Modifier.fillMaxSize()) {
                 when (mode) {
                     PlaybackMode.RESPONSE -> drawBars(state.levels, overlay = true)

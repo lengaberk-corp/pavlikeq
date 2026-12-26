@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-data class Output(val name: String = "Динамик", val attached: Int = 0, val running: Boolean = false)
+data class Output(val name: String = "Speaker", val attached: Int = 0, val running: Boolean = false)
 
 class EqualizerViewModel(application: Application) : AndroidViewModel(application) {
     val settings = (application as PavlikEqApp).settings
@@ -36,7 +36,7 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
                 val devices = service.audioDeviceManager
                 combine(devices.currentOutputType, devices.currentDeviceName, service.dspEngine.activeSessionIds) {
                     type, name, ids ->
-                    Output(if (type == AudioOutputType.SPEAKER) "Динамик" else name, ids.size, true)
+                    Output(if (type == AudioOutputType.SPEAKER) "Speaker" else name, ids.size, true)
                 }.collect { output.value = it }
             }
         }

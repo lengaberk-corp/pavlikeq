@@ -41,14 +41,14 @@ internal fun ManualControls(c: EqConfig, height: Dp, index: Int, select: (Int) -
 
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("Мой EQ", Modifier.weight(1f), color = Cream, fontWeight = FontWeight.SemiBold,
+        Text("My EQ", Modifier.weight(1f), color = Cream, fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp, letterSpacing = (-.5).sp)
         Box {
             Row(Modifier.heightIn(min = 46.dp).clickable { presets = true }.padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(c.preset?.displayName ?: "Вручную", fontSize = 14.sp, color = Cream,
+                Text(c.preset?.displayName ?: "Custom", fontSize = 14.sp, color = Cream,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 125.dp))
-                Icon(Icons.Rounded.ExpandMore, "Пресеты", tint = Muted)
+                Icon(Icons.Rounded.ExpandMore, "Presets", tint = Muted)
             }
             DropdownMenu(expanded = presets, onDismissRequest = { presets = false }) {
                 EqPreset.entries.forEach { preset ->
@@ -62,7 +62,7 @@ internal fun ManualControls(c: EqConfig, height: Dp, index: Int, select: (Int) -
             }
         }
         Switch(c.manual, { update(c.copy(manual = it)) },
-            modifier = Modifier.semantics { contentDescription = "Ручной эквалайзер" })
+            modifier = Modifier.semantics { contentDescription = "Manual equalizer" })
     }
     Row(Modifier.fillMaxWidth().alpha(if (c.manual) 1f else .5f)) {
         c.bands.forEach { band ->
@@ -74,43 +74,43 @@ internal fun ManualControls(c: EqConfig, height: Dp, index: Int, select: (Int) -
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clickable { editing = true }.padding(start = 14.dp, end = 4.dp)
             .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${selected.centerFreqHz.roundToInt()} Гц", color = Cream, fontSize = 16.sp,
+            Text("${selected.centerFreqHz.roundToInt()} Hz", color = Cream, fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold)
-            Icon(Icons.Rounded.ExpandMore, "Частота и добротность", tint = Muted)
+            Icon(Icons.Rounded.ExpandMore, "Frequency and Q", tint = Muted)
         }
         IconButton(onClick = { change(selected, selected.gainDb - .1f) }) {
-            Icon(Icons.Rounded.Remove, "Уменьшить на 0,1 дБ", tint = Cream)
+            Icon(Icons.Rounded.Remove, "Decrease by 0.1 dB", tint = Cream)
         }
-        Text("${selected.gainDb.db()} дБ", color = Signal, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("${selected.gainDb.db()} dB", color = Signal, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         IconButton(onClick = { change(selected, selected.gainDb + .1f) }) {
-            Icon(Icons.Rounded.Add, "Увеличить на 0,1 дБ", tint = Cream)
+            Icon(Icons.Rounded.Add, "Increase by 0.1 dB", tint = Cream)
         }
         IconButton(onClick = { update(c.editBand(EqBand.createDefaultBands()[index])) }) {
-            Icon(Icons.Rounded.RestartAlt, "Сбросить полосу", tint = Muted)
+            Icon(Icons.Rounded.RestartAlt, "Reset band", tint = Muted)
         }
     }
     if (editing) {
         AlertDialog(onDismissRequest = { editing = false },
-            title = { Text("Полоса ${index + 1}") },
+            title = { Text("Band ${index + 1}") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Level("Усиление", "${selected.gainDb.db()} дБ", selected.gainDb, -15f..15f) {
+                    Level("Gain", "${selected.gainDb.db()} dB", selected.gainDb, -15f..15f) {
                         change(selected, it)
                     }
-                    Level("Частота", "${selected.centerFreqHz.roundToInt()} Гц", log10(selected.centerFreqHz),
+                    Level("Frequency", "${selected.centerFreqHz.roundToInt()} Hz", log10(selected.centerFreqHz),
                         log10(20f)..log10(20000f)) {
                         update(c.editBand(selected.copy(centerFreqHz = 10f.pow(it).roundToInt().toFloat())))
                     }
-                    Level("Добротность", "Q = ${selected.qFactor}", selected.qFactor, .1f..10f) {
+                    Level("Q factor", "Q = ${selected.qFactor}", selected.qFactor, .1f..10f) {
                         update(c.editBand(selected.copy(qFactor = it.tenth())))
                     }
-                    Text("Чем выше Q, тем уже полоса коррекции.", color = Muted)
+                    Text("Higher Q narrows the correction band.", color = Muted)
                 }
             },
             dismissButton = { TextButton({ update(c.editBand(EqBand.createDefaultBands()[index])) }) {
-                Text("Сбросить")
+                Text("Reset")
             } },
-            confirmButton = { TextButton({ editing = false }) { Text("Готово") } })
+            confirmButton = { TextButton({ editing = false }) { Text("Done") } })
     }
 }
 
@@ -126,8 +126,8 @@ private fun Fader(modifier: Modifier, height: Dp, band: EqBand, active: Boolean,
     val accent = if (active) Signal else Cream
     Column(modifier.background(if (active) Signal.copy(alpha = .09f) else Ink, RoundedCornerShape(9.dp))
         .semantics(mergeDescendants = true) {
-            contentDescription = "${hz.roundToInt()} Гц"
-            stateDescription = "${gain.db()} дБ"
+            contentDescription = "${hz.roundToInt()} Hz"
+            stateDescription = "${gain.db()} dB"
             progressBarRangeInfo = ProgressBarRangeInfo(gain, -15f..15f)
             setProgress { select(); change(it); true }
         }

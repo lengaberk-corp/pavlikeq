@@ -271,9 +271,9 @@ class EqualizerService : Service() {
 
         val title = "PavlikEQ"
         val statusText = when {
-            !isEnabled -> "Обработка выключена"
-            sessionCount == 0 -> "Ожидание аудиосеанса"
-            else -> "Обработка включена · $deviceName"
+            !isEnabled -> "Processing off"
+            sessionCount == 0 -> "Waiting for audio session"
+            else -> "Processing on · $deviceName"
         }
 
         // PendingIntent to launch main application activity
@@ -297,7 +297,7 @@ class EqualizerService : Service() {
             toggleIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val toggleTitle = if (isEnabled) "Выключить" else "Включить"
+        val toggleTitle = if (isEnabled) "Turn off" else "Turn on"
 
         // Stop Service Action
         val stopIntent = Intent(this, EqualizerService::class.java).apply {
@@ -320,7 +320,7 @@ class EqualizerService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(android.R.drawable.ic_media_play, toggleTitle, togglePendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Остановить", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPendingIntent)
             .build()
     }
 }

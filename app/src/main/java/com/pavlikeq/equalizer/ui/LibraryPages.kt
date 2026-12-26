@@ -52,27 +52,27 @@ internal fun AutoPage(vm: EqualizerViewModel, c: EqConfig, query: String,
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(query, search, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            placeholder = { Text("Марка или модель", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text("Brand or model", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             shape = RoundedCornerShape(14.dp),
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             trailingIcon = {
-                if (query.isNotEmpty()) IconButton({ search("") }) { Icon(Icons.Rounded.Close, "Очистить") }
+                if (query.isNotEmpty()) IconButton({ search("") }) { Icon(Icons.Rounded.Close, "Clear") }
             })
         key(query) {
             LazyColumn(Modifier.weight(1f)) {
                 if (query.isBlank()) item {
                     Title("AutoEQ")
-                    Caption("Выберите наушники. Коррекция добавится к вашим настройкам EQ.")
+                    Caption("Choose your headphones. Correction is added to your EQ settings.")
                     c.profile?.let { profile ->
                         Spacer(Modifier.height(12.dp))
                         Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
                             .padding(horizontal = 16.dp, vertical = 6.dp)) {
                             Toggle(profile.name, c.auto) { vm.settings.update(c.copy(auto = it)) }
-                            Level("Сила коррекции", "${c.strength}%", c.strength.toFloat(), 0f..100f) {
+                            Level("Strength", "${c.strength}%", c.strength.toFloat(), 0f..100f) {
                                 vm.settings.update(c.copy(strength = it.roundToInt(), auto = true))
                             }
                             TextButton({ vm.settings.update(c.copy(profile = null, auto = false, strength = 100)) }) {
-                                Text("Убрать профиль")
+                                Text("Remove profile")
                             }
                         }
                     }
@@ -80,9 +80,9 @@ internal fun AutoPage(vm: EqualizerViewModel, c: EqConfig, query: String,
                 item {
                     when {
                         catalog == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                        catalog.isNullOrEmpty() -> TextButton(vm::loadCatalog) { Text("Ошибка чтения базы · Повторить") }
-                        results.isEmpty() -> Caption("Ничего не найдено. Попробуйте часть названия модели.")
-                        else -> Text(if (query.isBlank()) "ОФЛАЙН-БАЗА  ·  ${results.size}" else "НАЙДЕНО  ·  ${results.size}",
+                        catalog.isNullOrEmpty() -> TextButton(vm::loadCatalog) { Text("Failed to load catalog · Retry") }
+                        results.isEmpty() -> Caption("Nothing found. Try part of the model name.")
+                        else -> Text(if (query.isBlank()) "OFFLINE CATALOG  ·  ${results.size}" else "FOUND  ·  ${results.size}",
                             color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp, modifier = Modifier.padding(vertical = 16.dp))
                     }
@@ -112,11 +112,11 @@ internal fun SavedPage(store: ConfigStore, c: EqConfig, applied: () -> Unit) {
     var deleting by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Title("Конфиги")
-            Caption("Последние настройки сохраняются автоматически. Создайте копию, чтобы в любой момент вернуться к этому звуку.")
+            Title("Saved")
+            Caption("Your latest settings are saved automatically. Create a snapshot to return to this sound anytime.")
             Button({ name = ""; naming = true }, Modifier.fillMaxWidth().padding(vertical = 16.dp).height(50.dp)) {
                 Icon(Icons.Rounded.Add, null)
-                Text("Сохранить текущие настройки")
+                Text("Save current settings")
             }
         }
         items(saved.keys.sortedBy { it.lowercase() }, key = { it }) { key ->
@@ -126,19 +126,19 @@ internal fun SavedPage(store: ConfigStore, c: EqConfig, applied: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Caption(listOfNotNull(
                     if (snapshot.auto) snapshot.profile?.name else null,
-                    if (snapshot.manual) snapshot.preset?.displayName ?: "Вручную" else "Мой EQ выкл.",
-                    "${snapshot.preamp.db()} дБ"
+                    if (snapshot.manual) snapshot.preset?.displayName ?: "Custom" else "My EQ off",
+                    "${snapshot.preamp.db()} dB"
                 ).joinToString("  ·  "))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton({ store.update(snapshot); applied() }) {
-                        Text(if (snapshot == c) "Открыть в EQ" else "Применить")
+                        Text(if (snapshot == c) "Open in EQ" else "Apply")
                     }
                     Spacer(Modifier.weight(1f))
                     IconButton({ target = key; deleting = false }) {
-                        Icon(Icons.Rounded.Save, "Перезаписать", tint = Muted)
+                        Icon(Icons.Rounded.Save, "Overwrite", tint = Muted)
                     }
                     IconButton({ target = key; deleting = true }) {
-                        Icon(Icons.Rounded.DeleteOutline, "Удалить", tint = Muted)
+                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Muted)
                     }
                 }
             }
@@ -147,28 +147,28 @@ internal fun SavedPage(store: ConfigStore, c: EqConfig, applied: () -> Unit) {
     if (naming) {
         val trimmed = name.trim()
         val taken = saved.keys.any { it.equals(trimmed, ignoreCase = true) }
-        AlertDialog(onDismissRequest = { naming = false }, title = { Text("Новый конфиг") },
+        AlertDialog(onDismissRequest = { naming = false }, title = { Text("New config") },
             text = {
                 OutlinedTextField(name, { name = it.take(48) }, singleLine = true,
-                    isError = taken, label = { Text("Название") },
-                    supportingText = { if (taken) Text("Название уже занято") })
+                    isError = taken, label = { Text("Name") },
+                    supportingText = { if (taken) Text("Name is already taken") })
             },
             confirmButton = {
                 TextButton({ store.save(trimmed); naming = false }, enabled = trimmed.isNotEmpty() && !taken) {
-                    Text("Сохранить")
+                    Text("Save")
                 }
-            }, dismissButton = { TextButton({ naming = false }) { Text("Отмена") } })
+            }, dismissButton = { TextButton({ naming = false }) { Text("Cancel") } })
     }
     target?.let { key ->
-        val action = if (deleting) "Удалить" else "Перезаписать"
+        val action = if (deleting) "Delete" else "Overwrite"
         AlertDialog(onDismissRequest = { target = null },
-            title = { Text("$action «$key»?") },
-            text = { Text(if (deleting) "Текущий звук не изменится." else "Копия будет заменена текущими настройками.") },
+            title = { Text("$action \"$key\"?") },
+            text = { Text(if (deleting) "Current sound will not change." else "This snapshot will be replaced with your current settings.") },
             confirmButton = { TextButton({
                 if (deleting) store.delete(key) else store.save(key)
                 target = null
             }) { Text(action) } },
-            dismissButton = { TextButton({ target = null }) { Text("Отмена") } })
+            dismissButton = { TextButton({ target = null }) { Text("Cancel") } })
     }
 }
 
@@ -179,59 +179,59 @@ internal fun SoundPage(vm: EqualizerViewModel, c: EqConfig, output: Output) {
     var showHelp by remember { mutableStateOf(false) }
     val response = remember(c) { c.response() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Title("Звук")
-        Toggle("Лимитер", c.limiter) { vm.settings.update(c.copy(limiter = it)) }
-        Caption("Сдерживает пики громкости выше −1 дБ.")
-        Level("Предусиление", c.preamp.db() + " дБ", c.preamp, -10f..10f) {
+        Title("Sound")
+        Toggle("Limiter", c.limiter) { vm.settings.update(c.copy(limiter = it)) }
+        Caption("Tames volume peaks above −1 dB.")
+        Level("Preamp", c.preamp.db() + " dB", c.preamp, -10f..10f) {
             vm.settings.update(c.copy(preamp = it.tenth()))
         }
-        Toggle("Авто-headroom", c.autoHeadroom) {
+        Toggle("Auto headroom", c.autoHeadroom) {
             vm.settings.update(c.copy(autoHeadroom = it))
         }
         val headroomText = if (c.autoHeadroom) {
             if (response.headroomDb > 0.01f) {
-                "Пик АЧХ ${response.peakDb.db()} дБ · Компенсация ${(-response.headroomDb).db()} дБ · Вход ${response.inputDb.db()} дБ"
+                "Curve peak ${response.peakDb.db()} dB · Compensation ${(-response.headroomDb).db()} dB · Input ${response.inputDb.db()} dB"
             } else {
-                "Пик АЧХ ${response.peakDb.db()} дБ · Запас достаточный · Вход ${response.inputDb.db()} дБ"
+                "Curve peak ${response.peakDb.db()} dB · Headroom sufficient · Input ${response.inputDb.db()} dB"
             }
         } else {
-            val warning = if (response.combinedPeakDb > 0.01f) " · Возможен клиппинг!" else ""
-            "Авто-headroom выкл. · Пик ${response.combinedPeakDb.db()} дБ · Вход ${response.inputDb.db()} дБ$warning"
+            val warning = if (response.combinedPeakDb > 0.01f) " · Clipping possible!" else ""
+            "Auto headroom off · Peak ${response.combinedPeakDb.db()} dB · Input ${response.inputDb.db()} dB$warning"
         }
         Caption(headroomText)
         HorizontalDivider(Modifier.padding(top = 18.dp), color = Track)
-        Toggle("Мой EQ", c.manual) { vm.settings.update(c.copy(manual = it)) }
-        Toggle("Аналитическая кривая RBJ", c.responseMode == ResponseCurveMode.RBJ_COOKBOOK) { enabled ->
+        Toggle("My EQ", c.manual) { vm.settings.update(c.copy(manual = it)) }
+        Toggle("RBJ analytical curve", c.responseMode == ResponseCurveMode.RBJ_COOKBOOK) { enabled ->
             vm.settings.update(
                 c.copy(responseMode = if (enabled) ResponseCurveMode.RBJ_COOKBOOK else ResponseCurveMode.CLASSIC)
             )
         }
         Caption(
             if (c.responseMode == ResponseCurveMode.RBJ_COOKBOOK) {
-                "Целевая АЧХ рассчитывается по формулам RBJ Audio EQ Cookbook и проецируется на 32 полосы DynamicsProcessing."
+                "Target curve is calculated with RBJ Audio EQ Cookbook formulas and projected onto 32 DynamicsProcessing bands."
             } else {
-                "Классическая интерполяция (исходное звучание по умолчанию)."
+                "Classic interpolation (original default sound)."
             }
         )
-        Level("Бас", "${c.bass}%", c.bass.toFloat(), 0f..100f) {
+        Level("Bass", "${c.bass}%", c.bass.toFloat(), 0f..100f) {
             vm.settings.update(c.copy(bass = it.roundToInt(), manual = true))
         }
-        Level("Высокие частоты", "${c.treble}%", c.treble.toFloat(), 0f..100f) {
+        Level("Treble", "${c.treble}%", c.treble.toFloat(), 0f..100f) {
             vm.settings.update(c.copy(treble = it.roundToInt(), manual = true))
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Track)
-        Title("Аудиосеансы")
-        Caption("${output.name}  ·  Подключено к обработке — ${output.attached}")
-        sessions.forEach { Caption(it.packageName ?: "Сеанс №${it.sessionId}") }
+        Title("Audio sessions")
+        Caption("${output.name}  ·  Attached sessions: ${output.attached}")
+        sessions.forEach { Caption(it.packageName ?: "Session #${it.sessionId}") }
         if (permission) {
-            Caption("Расширенный поиск аудиосеансов включён.")
+            Caption("Enhanced audio session detection is enabled.")
         } else {
             Spacer(Modifier.height(12.dp))
-            Caption("Если плеер не обнаружен, Shizuku может помочь найти его аудиосеанс.")
-            TextButton({ showHelp = !vm.requestShizukuPermission() }) { Text("Подключить Shizuku") }
-            if (showHelp) Caption("Запустите Shizuku и повторите попытку.")
+            Caption("If your player is not detected, Shizuku can help find its audio session.")
+            TextButton({ showHelp = !vm.requestShizukuPermission() }) { Text("Connect Shizuku") }
+            if (showHelp) Caption("Start Shizuku and try again.")
         }
         HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Track)
-        Caption("Профили AutoEQ · Jaakko Pasanen · MIT\ngithub.com/jaakkopasanen/AutoEq")
+        Caption("AutoEQ profiles · Jaakko Pasanen · MIT\ngithub.com/jaakkopasanen/AutoEq")
     }
 }

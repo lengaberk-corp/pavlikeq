@@ -35,10 +35,10 @@ internal fun Float.db() = if (this == 0f) "0.0" else String.format(Locale.US, "%
 internal fun Float.tenth() = (this * 10).roundToInt() / 10f
 
 private enum class Tab(val title: String, val icon: ImageVector) {
-    EQ("Эквалайзер", Icons.Rounded.Equalizer),
+    EQ("Equalizer", Icons.Rounded.Equalizer),
     AUTO("AutoEQ", Icons.Rounded.Headphones),
-    SAVED("Конфиги", Icons.Rounded.Bookmarks),
-    AUDIO("Звук", Icons.Rounded.Tune)
+    SAVED("Saved", Icons.Rounded.Bookmarks),
+    AUDIO("Sound", Icons.Rounded.Tune)
 }
 
 @Composable
@@ -67,10 +67,10 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
                 Text("PavlikEQ", color = Cream, fontSize = 23.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = (-.8).sp)
                 val status = when {
-                    !output.running -> "Служба остановлена"
-                    !config.enabled -> "Обработка выключена"
-                    output.attached == 0 -> "Ожидание звука"
-                    else -> "Включено"
+                    !output.running -> "Service stopped"
+                    !config.enabled -> "Processing off"
+                    output.attached == 0 -> "Waiting for audio"
+                    else -> "On"
                 }
                 Text("$status · ${output.name}", color = Muted, fontSize = 12.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -80,7 +80,7 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
                 if (!output.running) viewModel.startService()
                 store.update(config.copy(enabled = !on))
             }, modifier = Modifier.background(if (on) Signal else Track, CircleShape)) {
-                Icon(Icons.Rounded.PowerSettingsNew, if (on) "Выключить обработку" else "Включить обработку",
+                Icon(Icons.Rounded.PowerSettingsNew, if (on) "Turn off processing" else "Turn on processing",
                     tint = if (on) Ink else Cream, modifier = Modifier.size(26.dp))
             }
         }
@@ -132,7 +132,7 @@ private fun AutoRow(c: EqConfig, open: () -> Unit, update: (EqConfig) -> Unit) {
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(if (c.auto) "AutoEQ  ·  ${c.strength}%" else "AutoEQ", color = Cream,
                     fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(c.profile?.name ?: "Выбрать наушники", color = Muted, fontSize = 13.sp,
+                Text(c.profile?.name ?: "Select headphones", color = Muted, fontSize = 13.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = Muted)

@@ -6,11 +6,11 @@ Yes. The APK includes the [AutoEq catalogue](../app/src/main/assets/autoeq.tsv).
 
 ## Why did the music get quieter?
 
-A boost can push the signal above full scale. **Звук → Авто-headroom** reduces the input level to compensate. For example, if the highest point on the curve is +6 dB and the preamp is already at −4 dB, the app takes off another 2 dB. The [signal chain](../DSP.md) explains how the limiter fits in.
+A boost can push the signal above full scale. **Sound → Auto headroom** reduces the input level to compensate. For example, if the highest point on the curve is +6 dB and the preamp is already at −4 dB, the app takes off another 2 dB. The [signal chain](../DSP.md) explains how the limiter fits in.
 
 ## What does the RBJ switch do?
 
-It changes the shape of the manual EQ curve, especially around narrow peaks and the bass and treble shelves. Toggle **Аналитическая кривая RBJ** under **Звук** and compare the two curves in **АЧХ**.
+It changes the shape of the manual EQ curve, especially around narrow peaks and the bass and treble shelves. Toggle **RBJ analytical curve** under **Sound** and compare the two curves in **Curve**.
 
 ## Why does the app ask for microphone access?
 
@@ -22,4 +22,4 @@ No. Try playing music first. If you hear no difference, follow the [player detec
 
 ## Can I reuse a setup on another output?
 
-Save the current settings in **Конфиги**, switch outputs, then tap **Применить** on the saved setup. The copy includes the AutoEQ curve. You can keep editing it without changing the saved setup until you choose **Перезаписать**.
+Save the current settings in **Saved**, switch outputs, then tap **Apply** on the saved setup. The copy includes the AutoEQ curve. You can keep editing it without changing the saved setup until you choose **Overwrite**.

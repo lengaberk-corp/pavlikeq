@@ -139,7 +139,7 @@ class DynamicsProcessingEngine(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to update session $id; scheduling recovery", e)
-                _lastError.value = "Ошибка обновления сеанса $id: ${e.message ?: e.javaClass.simpleName}"
+                _lastError.value = "Failed to update session $id: ${e.message ?: e.javaClass.simpleName}"
                 failedSessions.add(id)
             }
         }
@@ -169,7 +169,7 @@ class DynamicsProcessingEngine(
                 effect.setMbcAllChannelsTo(dpMbc)
             } catch (e: Exception) {
                 Log.e(TAG, "Error updating compressor in-place on session $sessionId", e)
-                _lastError.value = "Ошибка компрессора сеанса $sessionId: ${e.message ?: e.javaClass.simpleName}"
+                _lastError.value = "Compressor error on session $sessionId: ${e.message ?: e.javaClass.simpleName}"
                 failedSessions.add(sessionId)
             }
         }
@@ -323,7 +323,7 @@ class DynamicsProcessingEngine(
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to attach DynamicsProcessing to audio session $sessionId: ${e.message}", e)
-            _lastError.value = "Не удалось подключиться к сеансу $sessionId"
+            _lastError.value = "Failed to attach to session $sessionId"
             updateHealthLocked()
             false
         }
@@ -360,7 +360,7 @@ class DynamicsProcessingEngine(
         if (activeEffects[sessionId] !== effect) return
         if (!hasControl) {
             Log.w(TAG, "Lost control of DynamicsProcessing on session $sessionId")
-            _lastError.value = "Потерян контроль над сеансом $sessionId"
+            _lastError.value = "Lost control of session $sessionId"
             scheduleRecoveryLocked(sessionId, "control lost")
         } else {
             Log.i(TAG, "Regained control of DynamicsProcessing on session $sessionId")
@@ -392,7 +392,7 @@ class DynamicsProcessingEngine(
             is DspRecoveryPolicy.Decision.Exhausted -> {
                 Log.w(TAG, "Recovery exhausted for session $sessionId ($reason); pausing retries for ${decision.retryAfterMs}ms")
                 _health.value = DspHealth.DEGRADED
-                _lastError.value = "Восстановление DSP приостановлено для сеанса $sessionId"
+                _lastError.value = "DSP recovery paused for session $sessionId"
             }
             is DspRecoveryPolicy.Decision.Retry -> {
                 Log.i(TAG, "Scheduling DSP recovery for session $sessionId (attempt ${decision.attempt}, delay ${decision.delayMs}ms, reason=$reason)")
@@ -434,7 +434,7 @@ class DynamicsProcessingEngine(
             Log.i(TAG, "Successfully recreated DynamicsProcessing on session $sessionId")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to recreate DynamicsProcessing on session $sessionId", e)
-            _lastError.value = "Сбой пересоздания DSP на сеансе $sessionId"
+            _lastError.value = "Failed to recreate DSP on session $sessionId"
             scheduleRecoveryLocked(sessionId, "recreate failed")
         } finally {
             publishSessionIdsLocked()

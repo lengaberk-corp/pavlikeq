@@ -1,6 +1,6 @@
 ![PavlikEQ — Equalizer for Android](docs/assets/banner.svg)
 
-[Download the APK](https://github.com/lengaberk-corp/pavlikeq/releases/latest) · Android 9 or newer · Russian interface · No root required
+[Download the APK](https://github.com/lengaberk-corp/pavlikeq/releases/latest) · Android 9 or newer · English interface · No root required
 
 PavlikEQ lets you tune music from other apps. Pick your headphones from 6,033 offline AutoEQ profiles, then fine-tune the sound with ten sliders. PavlikEQ maps the combined curve to 32 bands in Android’s built-in equalizer. When you switch back to the phone speaker, PavlikEQ restores its settings.
 
@@ -12,10 +12,10 @@ PavlikEQ lets you tune music from other apps. Pick your headphones from 6,033 of
 
 1. Start playback and check the output shown under **PavlikEQ**.
 2. Open **AutoEQ**, search for your headphones and adjust the correction strength.
-3. In **Эквалайзер**, drag a slider to change its gain. Tap the frequency below the sliders to adjust the center frequency and Q. Double-tap a slider to reset its gain.
-4. Save a setup in **Конфиги** to recall it later. **Звук** shows how much the app lowered the input level to leave room for boosts.
+3. In **Equalizer**, drag a slider to change its gain. Tap the frequency below the sliders to adjust the center frequency and Q. Double-tap a slider to reset its gain.
+4. Save a setup in **Saved** to recall it later. **Sound** shows how much the app lowered the input level to leave room for boosts.
 
-If the sound stays the same, check **Звук → Аудиосеансы**. Some players need [extra session detection](COMPATIBILITY.md) through Shizuku or ADB. Effects can also depend on the phone and audio output.
+If the sound stays the same, check **Sound → Audio sessions**. Some players need [extra session detection](COMPATIBILITY.md) through Shizuku or ADB. Effects can also depend on the phone and audio output.
 
 ## Build
 
