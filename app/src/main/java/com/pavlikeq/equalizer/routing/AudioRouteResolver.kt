@@ -77,7 +77,7 @@ object AudioRouteResolver {
     /**
      * Resolves the active [DeviceRoute].
      *
-     * @param activeRoutedDevices Devices reported as the real active route for media playback (API 31+).
+     * @param activeRoutedDevices Devices reported as the real active route for media playback (API 33+).
      * @param connectedDevices All currently connected output devices (fallback when active route is unavailable).
      */
     fun resolve(
@@ -91,7 +91,7 @@ object AudioRouteResolver {
             return buildRoute(classifyType(routed.type), routed.name)
         }
 
-        // Fallback priority when platform cannot report exact active route (API 28–30 or empty result).
+        // Fallback priority when platform cannot report exact active route (API 28–32 or empty result).
         val sinks = connectedDevices.filter { it.isSink }
         val chosen = sinks.firstOrNull { classifyType(it.type) == AudioOutputType.BLUETOOTH_A2DP }
             ?: sinks.firstOrNull { classifyType(it.type) == AudioOutputType.USB_HEADSET }

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Monitors real-time audio routing changes using [AudioManager.registerAudioDeviceCallback]
- * and (on Android 12+) [AudioManager.getAudioDevicesForAttributes] to determine the
+ * and (on Android 13+) [AudioManager.getAudioDevicesForAttributes] to determine the
  * actual active media output route.
  */
 class AudioDeviceManager(
@@ -98,7 +98,7 @@ class AudioDeviceManager(
 
     /**
      * Resolves the real active media output route, preferring platform-reported routing
-     * on API 31+ and falling back to connected sink device inspection on older APIs.
+     * on API 33+ and falling back to connected sink device inspection on older APIs.
      */
     fun updateAudioRoute() {
         val am = audioManager ?: return
@@ -110,7 +110,7 @@ class AudioDeviceManager(
             emptyList()
         }
 
-        val activeRoutedDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val activeRoutedDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
                 am.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES)
             } catch (e: Exception) {
