@@ -1,0 +1,19 @@
+PavlikEQ lets you tune audio from other Android apps using the built-in DynamicsProcessing effect. No root required.
+
+Features:
+- 10-band parametric equalizer with adjustable gain (±15 dB), center frequency, and Q factor, plus 8 presets.
+- 6,033 offline AutoEQ headphone profiles with adjustable correction strength, blended with your manual EQ.
+- Classic raised-cosine and analytical RBJ filter curve modes, mapped to 32 DynamicsProcessing bands.
+- Per-output saved setups with automatic switching when the audio output changes (speaker, wired, Bluetooth, USB).
+- Automatic headroom calculation and an optional limiter to reduce clipping.
+- EQ curve view plus live spectrum, waveform, and orbit visualizers.
+- Optional enhanced audio session detection via Shizuku or an ADB DUMP permission grant.
+
+Privacy & permissions:
+- No internet permission, no ads, no tracking, no Google Play Services.
+- RECORD_AUDIO is only used by Android's Visualizer API for the optional live displays; microphone audio is never recorded or stored. You can decline it and still use the equalizer.
+- DUMP is an optional protected permission used only to detect non-broadcast player sessions via dumpsys media.audio_flinger.
+
+Requirements:
+- Android 9 (API 28) or newer.
+- Equalizer effectiveness depends on device, audio output, and player (direct/offloaded playback may bypass system effects).

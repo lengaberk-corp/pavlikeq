@@ -28,4 +28,4 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 [FAQ](docs/FAQ.md) · [Audio processing](DSP.md) · [Architecture](ARCHITECTURE.md) · [Permissions](SECURITY.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-PavlikEQ is [MIT licensed](LICENSE). Headphone profiles come from [Jaakko Pasanen’s AutoEq](https://github.com/jaakkopasanen/AutoEq) under its [MIT license](app/src/main/assets/AutoEq-LICENSE.txt). Optional session detection uses [Shizuku](https://github.com/RikkaApps/Shizuku).
+PavlikEQ is [MIT licensed](LICENSE). Headphone profiles come from [Jaakko Pasanen’s AutoEq](https://github.com/jaakkopasanen/AutoEq) under its [MIT license](app/src/main/assets/AutoEq-LICENSE.txt) ([attribution and licensing notes](docs/AUTOEQ_ATTRIBUTION.md)). Optional session detection uses [Shizuku](https://github.com/RikkaApps/Shizuku).

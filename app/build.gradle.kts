@@ -11,8 +11,8 @@ android {
         applicationId = "com.pavlikeq.equalizer"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -52,6 +52,12 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+
+    dependenciesInfo {
+        // Disables encrypted Google dependency metadata in APKs/AABs (required by F-Droid).
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

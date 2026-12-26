@@ -1,0 +1,8 @@
+First Android release.
+
+- Adjust gain, frequency, and Q for ten bands or start from eight presets.
+- Blend an offline AutoEQ headphone profile with the manual EQ.
+- Save named setups and switch settings automatically when the audio output changes.
+- Automatic headroom and optional limiter to reduce clipping.
+- EQ curve, live spectrum, waveform, and orbit visualizers.
+- Optional session detection with Shizuku or an ADB DUMP permission grant.

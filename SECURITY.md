@@ -9,8 +9,8 @@
 | `DUMP` (protected, optional) | Allows reading `dumpsys media.audio_flinger` to detect non-broadcast audio sessions when granted via ADB/root. |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keeps DSP processing alive in the background. |
 | `POST_NOTIFICATIONS` | Displays the ongoing foreground service control notification on Android 13+. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Optional user-granted exemption to prevent aggressive OEM task killers from terminating DSP processing. |
-| `RECEIVE_BOOT_COMPLETED` | Declared for service persistence support. |
+
+Unused permissions (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` and `RECEIVE_BOOT_COMPLETED`) were removed from the manifest because PavlikEQ does not register a boot receiver or request a battery optimization exemption intent.
 
 ## Shizuku Security Model
 

@@ -1,0 +1,6 @@
+F-Droid packaging and compliance update.
+
+- Remove unused RECEIVE_BOOT_COMPLETED and REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permissions.
+- Disable encrypted Google dependency metadata in release APKs.
+- Remove the unused JitPack repository from Gradle settings.
+- Add Fastlane metadata and AutoEQ attribution documentation.
