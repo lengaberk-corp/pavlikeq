@@ -4,7 +4,7 @@
 
 PavlikEQ lets you tune music from other apps. Pick your headphones from 6,033 offline AutoEQ profiles, then fine-tune the sound with 5 to 32 parametric bands. PavlikEQ fits the combined curve onto 32 bands in Android’s built-in `DynamicsProcessing` effect and restores saved settings per audio output.
 
-![Curve (Orange), Spectrum (Purple), Wave (Pink), and Orbit (Green) displays with matching accent colors](screenshots/visualizers.png)
+![Curve (Orange), Spectrum (Purple), Wave (Pink), and Orbit (Green) displays with matching accent colors](screenshots/visualizers-1.1.0.png)
 
 ## First listen
 
