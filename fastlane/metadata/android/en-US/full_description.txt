@@ -1,17 +1,21 @@
 PavlikEQ lets you tune audio from other Android apps using the built-in DynamicsProcessing effect. No root required.
 
 Features:
-- 10-band parametric equalizer with adjustable gain (±15 dB), center frequency, and Q factor, plus 8 presets.
-- 6,033 offline AutoEQ headphone profiles with adjustable correction strength, blended with your manual EQ.
-- Classic raised-cosine and analytical RBJ filter curve modes, mapped to 32 DynamicsProcessing bands.
-- Per-output saved setups with automatic switching when the audio output changes (speaker, wired, Bluetooth, USB).
-- Automatic headroom calculation and an optional limiter to reduce clipping.
-- EQ curve view plus live spectrum, waveform, and orbit visualizers.
+- Parametric equalizer with 5 to 32 bands, 7 filter types, adjustable gain (±15 dB), frequency, Q factor, stereo balance, optional independent L/R EQ, and 8 presets.
+- 6,033 offline AutoEQ v2 headphone profiles with ranked fuzzy search, filters, curve preview, and adjustable correction strength.
+- Regularized weighted least-squares curve fitting mapped to 32 DynamicsProcessing bands with sample-rate-aware routing.
+- Per-output device profiles with custom aliases, optional Bluetooth/USB disambiguation, per-app compatibility rules, and Quick Settings tile.
+- Unified automatic headroom, configurable peak limiter, optional multi-band compressor, and latency mode selector.
+- Interactive EQ curve plus live spectrum, waveform, and orbit visualizers.
+- Light/Dark/System themes, customizable accent colors (10 presets + custom HEX/HSV), English & Russian interface, and adaptive tablet/landscape layouts.
+- Zero-permission SAF full backup/restore and ParametricEQ.txt / GraphicEQ.txt import/export.
 - Optional enhanced audio session detection via Shizuku or an ADB DUMP permission grant.
 
 Privacy & permissions:
 - No internet permission, no ads, no tracking, no Google Play Services.
-- RECORD_AUDIO is only used by Android's Visualizer API for the optional live displays; microphone audio is never recorded or stored. You can decline it and still use the equalizer.
+- RECORD_AUDIO is only used by Android's Visualizer API for the optional live displays; microphone audio is never recorded or stored.
+- BLUETOOTH_CONNECT is strictly optional for Bluetooth profile disambiguation.
+- REQUEST_IGNORE_BATTERY_OPTIMIZATIONS is optional so users can exempt PavlikEQ from Doze in background.
 - DUMP is an optional protected permission used only to detect non-broadcast player sessions via dumpsys media.audio_flinger.
 
 Requirements:

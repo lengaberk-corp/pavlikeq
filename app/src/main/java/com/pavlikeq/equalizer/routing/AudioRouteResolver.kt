@@ -20,7 +20,9 @@ enum class AudioOutputType(val displayName: String) {
 data class SinkDeviceDescriptor(
     val type: Int,
     val name: String,
-    val isSink: Boolean = true
+    val isSink: Boolean = true,
+    val address: String? = null,
+    val id: Int? = null
 )
 
 /**
@@ -78,53 +80,100 @@ object AudioRouteResolver {
      * Resolves the active [DeviceRoute].
      *
      * @param activeRoutedDevices Devices reported as the real active route for media playback (API 33+).
-     * @param connectedDevices All currently connected output devices (fallback when active route is unavailable).
+     * @param connectedDevices All currently connected output devices (fallback when active route is unavailable,
+     *                         and used to detect name collisions between simultaneously connected devices).
      */
     fun resolve(
         activeRoutedDevices: List<SinkDeviceDescriptor>,
         connectedDevices: List<SinkDeviceDescriptor>
     ): DeviceRoute {
         val activeSinks = activeRoutedDevices.filter { it.isSink }
-        if (activeSinks.isNotEmpty()) {
+        val connectedSinks = connectedDevices.filter { it.isSink }
+
+        val chosen = if (activeSinks.isNotEmpty()) {
             // Respect the actual active media route directly.
-            val routed = activeSinks.first()
-            return buildRoute(classifyType(routed.type), routed.name)
-        }
-
-        // Fallback priority when platform cannot report exact active route (API 28–32 or empty result).
-        val sinks = connectedDevices.filter { it.isSink }
-        val chosen = sinks.firstOrNull { classifyType(it.type) == AudioOutputType.BLUETOOTH_A2DP }
-            ?: sinks.firstOrNull { classifyType(it.type) == AudioOutputType.USB_HEADSET }
-            ?: sinks.firstOrNull { classifyType(it.type) == AudioOutputType.WIRED_HEADPHONES }
-            ?: sinks.firstOrNull { classifyType(it.type) == AudioOutputType.OTHER }
-            ?: sinks.firstOrNull { classifyType(it.type) == AudioOutputType.SPEAKER }
-
-        return if (chosen != null) {
-            buildRoute(classifyType(chosen.type), chosen.name)
+            activeSinks.first()
         } else {
-            DeviceRoute.DEFAULT_SPEAKER
-        }
+            // Fallback priority when platform cannot report exact active route (API 28–32 or empty result).
+            connectedSinks.firstOrNull { classifyType(it.type) == AudioOutputType.BLUETOOTH_A2DP }
+                ?: connectedSinks.firstOrNull { classifyType(it.type) == AudioOutputType.USB_HEADSET }
+                ?: connectedSinks.firstOrNull { classifyType(it.type) == AudioOutputType.WIRED_HEADPHONES }
+                ?: connectedSinks.firstOrNull { classifyType(it.type) == AudioOutputType.OTHER }
+                ?: connectedSinks.firstOrNull { classifyType(it.type) == AudioOutputType.SPEAKER }
+        } ?: return DeviceRoute.DEFAULT_SPEAKER
+
+        val outputType = classifyType(chosen.type)
+        val disambiguator = findDisambiguatorIfColliding(chosen, outputType, connectedSinks)
+        return buildRoute(outputType, chosen.name, disambiguator)
     }
 
-    fun buildRoute(outputType: AudioOutputType, rawName: String?): DeviceRoute {
+    fun buildRoute(
+        outputType: AudioOutputType,
+        rawName: String?,
+        disambiguator: String? = null
+    ): DeviceRoute {
         val displayName = rawName?.trim()?.takeIf { it.isNotEmpty() } ?: outputType.displayName
         val key = when (outputType) {
             AudioOutputType.SPEAKER -> "SPEAKER"
             AudioOutputType.WIRED_HEADPHONES -> "WIRED_HEADPHONES"
-            AudioOutputType.BLUETOOTH_A2DP -> appendSanitizedName("BLUETOOTH_A2DP", rawName)
-            AudioOutputType.USB_HEADSET -> appendSanitizedName("USB_HEADSET", rawName)
-            AudioOutputType.OTHER -> appendSanitizedName("OTHER", rawName)
+            AudioOutputType.BLUETOOTH_A2DP -> appendSanitizedName("BLUETOOTH_A2DP", rawName, disambiguator)
+            AudioOutputType.USB_HEADSET -> appendSanitizedName("USB_HEADSET", rawName, disambiguator)
+            AudioOutputType.OTHER -> appendSanitizedName("OTHER", rawName, disambiguator)
         }
         return DeviceRoute(outputType = outputType, displayName = displayName, profileKey = key)
     }
 
-    private fun appendSanitizedName(prefix: String, rawName: String?): String {
-        val normalized = rawName?.trim()
+    /**
+     * Preserves legacy profile keys (`BLUETOOTH_A2DP:<name>`) whenever a device name is unique,
+     * and appends a stable suffix only when two simultaneously connected BT/USB/OTHER devices
+     * share the exact same sanitized name.
+     */
+    private fun findDisambiguatorIfColliding(
+        chosen: SinkDeviceDescriptor,
+        outputType: AudioOutputType,
+        connectedSinks: List<SinkDeviceDescriptor>
+    ): String? {
+        if (outputType != AudioOutputType.BLUETOOTH_A2DP &&
+            outputType != AudioOutputType.USB_HEADSET &&
+            outputType != AudioOutputType.OTHER
+        ) {
+            return null
+        }
+
+        val chosenNameKey = normalizeName(chosen.name)
+        val peers = connectedSinks.filter {
+            classifyType(it.type) == outputType && normalizeName(it.name) == chosenNameKey
+        }
+        // Only disambiguate when two distinct devices with the same name are present.
+        val distinctIds = peers.mapNotNull { candidateSuffix(it) }.toSet()
+        if (distinctIds.size < 2) return null
+        return candidateSuffix(chosen)
+    }
+
+    private fun candidateSuffix(device: SinkDeviceDescriptor): String? {
+        val addr = device.address?.trim()
+            ?.lowercase(Locale.ROOT)
+            ?.replace(SANITIZE_REGEX, "")
+            ?.takeIf { it.isNotEmpty() && !it.all { ch -> ch == '0' } }
+        if (addr != null) {
+            return addr.takeLast(6)
+        }
+        return device.id?.takeIf { it > 0 }?.toString()
+    }
+
+    private fun appendSanitizedName(prefix: String, rawName: String?, disambiguator: String?): String {
+        val normalized = normalizeName(rawName)
+        val base = if (normalized.isEmpty()) prefix else "$prefix:$normalized"
+        return if (disambiguator.isNullOrBlank()) base else "$base#$disambiguator"
+    }
+
+    private fun normalizeName(rawName: String?): String {
+        return rawName?.trim()
             ?.lowercase(Locale.ROOT)
             ?.replace(SANITIZE_REGEX, "_")
             ?.trim('_')
             ?.take(40)
-        return if (normalized.isNullOrEmpty()) prefix else "$prefix:$normalized"
+            .orEmpty()
     }
 
     private val SANITIZE_REGEX = Regex("""[^a-z0-9]+""")

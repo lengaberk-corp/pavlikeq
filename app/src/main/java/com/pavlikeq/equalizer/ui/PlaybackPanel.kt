@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -34,13 +35,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.pavlikeq.equalizer.R
 import com.pavlikeq.equalizer.ui.components.*
-import com.pavlikeq.equalizer.ui.theme.*
+import com.pavlikeq.equalizer.ui.theme.PavlikTheme
 
 @Composable
-internal fun PlaybackPanel(height: Dp, autoEq: Boolean, headroomDb: Float = 0f, chart: @Composable BoxScope.() -> Unit) {
+internal fun PlaybackPanel(
+    height: Dp,
+    overlayTopPadding: Dp = 26.dp,
+    responseCornerAction: (@Composable BoxScope.() -> Unit)? = null,
+    chart: @Composable BoxScope.() -> Unit
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val colors = PavlikTheme.colors
     var mode by rememberSaveable { mutableStateOf(PlaybackMode.RESPONSE) }
     var overlay by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -64,95 +72,154 @@ internal fun PlaybackPanel(height: Dp, autoEq: Boolean, headroomDb: Float = 0f, 
     val playback = if (granted && (!response || overlay)) rememberPlayback(mode) else null
 
     @Composable
+    fun modeLabel(m: PlaybackMode): String = when (m) {
+        PlaybackMode.RESPONSE -> stringResource(R.string.mode_curve)
+        PlaybackMode.SPECTRUM -> stringResource(R.string.mode_spectrum)
+        PlaybackMode.WAVE -> stringResource(R.string.mode_wave)
+        PlaybackMode.ORBIT -> stringResource(R.string.mode_orbit)
+    }
+
+    @Composable
     fun PanelContent(modifier: Modifier) {
-        Column(modifier.background(if (response) Paper else Panel)) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 2.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier.background(if (response) colors.chartPaper else colors.surface)) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(Modifier.weight(1f).selectableGroup()) {
                     PlaybackMode.entries.forEach { item ->
                         val active = mode == item
-                        val color = when {
-                            active -> if (response) Paper else Ink
-                            response -> Graphite
-                            else -> Muted
+                        val textColor = when {
+                            active -> if (response) colors.chartPaper else colors.accentContent
+                            response -> colors.chartLabel
+                            else -> colors.textSecondary
                         }
-                        Box(Modifier.weight(if (item == PlaybackMode.RESPONSE) .8f else 1f)
-                            .heightIn(min = 48.dp)
-                            .selectable(active, role = Role.Tab) {
-                                mode = item
-                                if (item == PlaybackMode.RESPONSE) {
-                                    expanded = false
-                                    if (!granted) overlay = false
-                                }
-                            }, contentAlignment = Alignment.Center) {
-                            Box(Modifier.fillMaxWidth().padding(horizontal = 1.dp)
-                                .background(if (!active) Color.Transparent
-                                    else if (response) Ink else Signal, RoundedCornerShape(10.dp))
-                                .padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                                Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                    color = color, maxLines = 1)
+                        Box(
+                            Modifier
+                                .weight(if (item == PlaybackMode.RESPONSE) .85f else 1f)
+                                .heightIn(min = 48.dp)
+                                .selectable(active, role = Role.Tab) {
+                                    mode = item
+                                    if (item == PlaybackMode.RESPONSE) {
+                                        expanded = false
+                                        if (!granted) overlay = false
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 1.dp)
+                                    .background(
+                                        if (!active) Color.Transparent
+                                        else if (response) colors.chartLabel else colors.accent,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    modeLabel(item),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = textColor,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
                 }
                 if (response) {
-                    IconToggleButton(overlay, {
-                        if (it && !granted) permission.launch(Manifest.permission.RECORD_AUDIO)
-                        overlay = it
-                    }) {
-                        Icon(Icons.Rounded.GraphicEq, "Overlay spectrum on EQ curve",
-                            tint = if (overlay) Rust else Graphite)
+                    IconToggleButton(
+                        checked = overlay,
+                        onCheckedChange = {
+                            if (it && !granted) permission.launch(Manifest.permission.RECORD_AUDIO)
+                            overlay = it
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.GraphicEq,
+                            stringResource(R.string.cd_overlay_spectrum),
+                            tint = if (overlay) colors.chartCombined else colors.chartLabel
+                        )
                     }
                 } else {
-                    IconButton(onClick = { expanded = !expanded }) {
-                        Icon(if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                            if (expanded) "Exit fullscreen" else "Fullscreen", tint = Cream)
+                    IconButton(
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                            stringResource(if (expanded) R.string.cd_exit_fullscreen else R.string.cd_fullscreen),
+                            tint = colors.textPrimary
+                        )
                     }
                 }
             }
-            if (response && (autoEq || headroomDb > 0.05f)) {
-                val legend = buildString {
-                    append("Total EQ · dB")
-                    if (autoEq) append("   ┄ AutoEQ")
-                    if (headroomDb > 0.05f) append("   Headroom ${(-headroomDb).db()} dB")
-                }
-                Text(legend, Modifier.padding(start = 14.dp, end = 14.dp),
-                    fontSize = 11.sp, color = Graphite, maxLines = 1)
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
-                contentAlignment = Alignment.Center) {
-                when {
-                    response && !overlay -> chart()
-                    playback != null -> {
-                        val area = if (response) Modifier.matchParentSize()
-                            .padding(start = 26.dp, top = 6.dp, end = 10.dp, bottom = 24.dp)
-                        else Modifier.matchParentSize()
-                        SpectrumVisualizer(mode, playback, area)
-                        if (response && !playback.failed) chart()
-                    }
-                    else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Audio access is required for visualization", fontSize = 13.sp,
-                            color = if (response) Graphite else Muted)
-                        TextButton(onClick = {
-                            if (denied) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${context.packageName}")))
-                            else permission.launch(Manifest.permission.RECORD_AUDIO)
-                        }) {
-                            Text(if (denied) "Open settings" else "Allow",
-                                color = if (response) Rust else Signal)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        response && !overlay -> chart()
+                        playback != null -> {
+                            val area = if (response) Modifier.matchParentSize()
+                                .padding(start = 26.dp, top = overlayTopPadding, end = 10.dp, bottom = 20.dp)
+                            else Modifier.matchParentSize()
+                            SpectrumVisualizer(mode, playback, area)
+                            if (response && !playback.failed) chart()
+                        }
+                        else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                stringResource(R.string.viz_permission_required),
+                                fontSize = 13.sp,
+                                color = if (response) colors.chartLabel else colors.textSecondary
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (denied) {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:${context.packageName}")
+                                            )
+                                        )
+                                    } else {
+                                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    stringResource(if (denied) R.string.action_open_settings else R.string.action_allow),
+                                    color = if (response) colors.chartCombined else colors.accent
+                                )
+                            }
                         }
                     }
+                }
+                if (response && responseCornerAction != null) {
+                    responseCornerAction()
                 }
             }
         }
     }
 
-    val card = Modifier.fillMaxWidth().height(height + 58.dp).clip(RoundedCornerShape(18.dp))
+    val card = Modifier.fillMaxWidth().height(height + 72.dp).clip(RoundedCornerShape(18.dp))
     if (expanded) {
         Spacer(card)
-        Dialog(onDismissRequest = { expanded = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(
+            onDismissRequest = { expanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             PanelContent(Modifier.fillMaxSize())
         }
-    } else PanelContent(card)
+    } else {
+        PanelContent(card)
+    }
 }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.RemoteException
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
@@ -18,7 +19,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
-import java.nio.charset.StandardCharsets
 
 /**
  * Helper class for interacting with the Shizuku framework and executing system dumps.
@@ -45,7 +45,7 @@ object ShizukuHelper {
     private const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
     private const val DUMP_TIMEOUT_MS = 3_500L
     private const val BIND_TIMEOUT_MS = 2_500L
-    private const val USER_SERVICE_VERSION = 1
+    private const val USER_SERVICE_VERSION = 2
     private const val USER_SERVICE_SUFFIX = "dump"
     private const val USER_SERVICE_RETRY_COOLDOWN_MS = 30_000L
 
@@ -235,24 +235,27 @@ object ShizukuHelper {
     }
 
     /**
-     * Executes `dumpsys media.audio_flinger` and returns the command output.
+     * Executes `dumpsys media.audio_flinger`, preferring in-service parsing via
+     * [IShizukuDumpService.dumpParsedSessions] so Binder payloads remain compact (`< 32 KiB`).
      */
-    suspend fun executeAudioFlingerDump(context: Context): String? = withContext(Dispatchers.IO) {
+    suspend fun executeAudioFlingerState(
+        context: Context,
+        packageResolver: ((uid: Int) -> String?)? = null
+    ): DumpParser.ParsedDump? = withContext(Dispatchers.IO) {
         ensureInternalListeners()
 
-        // Attempt 1 & 2: Shizuku (UserService primary, legacy reflection fallback)
+        // Attempt 1 & 2: Shizuku (UserService compact IPC primary, reflection fallback secondary)
         if (isShizukuRunning() && isShizukuPermissionGranted()) {
-            val userServiceOutput = executeViaUserService(context.applicationContext)
-            if (!userServiceOutput.isNullOrBlank()) {
+            val userServiceParsed = executeParsedViaUserService(context.applicationContext, packageResolver)
+            if (userServiceParsed != null) {
                 _activeTransport.value = DumpTransport.USER_SERVICE
-                return@withContext userServiceOutput
+                return@withContext userServiceParsed
             }
 
-            // Keep legacy reflection fallback intact until UserService is verified on physical devices.
             val shizukuOutput = executeViaShizukuReflection()
             if (!shizukuOutput.isNullOrBlank()) {
                 _activeTransport.value = DumpTransport.REFLECTION_FALLBACK
-                return@withContext shizukuOutput
+                return@withContext DumpParser.parseAudioFlingerState(shizukuOutput, packageResolver)
             }
         } else {
             // Permission lost or Shizuku stopped: clear stale binder immediately.
@@ -260,6 +263,45 @@ object ShizukuHelper {
         }
 
         // Attempt 3: Local Runtime fallback if app has DUMP permission directly
+        val hasDirectDump = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.DUMP
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasDirectDump) {
+            val runtimeOutput = executeViaRuntime()
+            if (!runtimeOutput.isNullOrBlank()) {
+                _activeTransport.value = DumpTransport.LOCAL_RUNTIME
+                return@withContext DumpParser.parseAudioFlingerState(runtimeOutput, packageResolver)
+            }
+        }
+
+        _activeTransport.value = DumpTransport.NONE
+        null
+    }
+
+    /**
+     * Executes `dumpsys media.audio_flinger` and returns capped command output.
+     */
+    suspend fun executeAudioFlingerDump(context: Context): String? = withContext(Dispatchers.IO) {
+        ensureInternalListeners()
+
+        if (isShizukuRunning() && isShizukuPermissionGranted()) {
+            val userServiceOutput = executeViaUserService(context.applicationContext)
+            if (!userServiceOutput.isNullOrBlank()) {
+                _activeTransport.value = DumpTransport.USER_SERVICE
+                return@withContext userServiceOutput
+            }
+
+            val shizukuOutput = executeViaShizukuReflection()
+            if (!shizukuOutput.isNullOrBlank()) {
+                _activeTransport.value = DumpTransport.REFLECTION_FALLBACK
+                return@withContext shizukuOutput
+            }
+        } else {
+            dumpService = null
+        }
+
         val hasDirectDump = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.DUMP
@@ -277,18 +319,54 @@ object ShizukuHelper {
         null
     }
 
+    private suspend fun executeParsedViaUserService(
+        appContext: Context,
+        packageResolver: ((uid: Int) -> String?)?
+    ): DumpParser.ParsedDump? {
+        val service = getOrBindUserService(appContext) ?: return null
+        return withTimeoutOrNull(DUMP_TIMEOUT_MS) {
+            try {
+                val payload = service.dumpParsedSessions()
+                val decoded = CompactDumpCodec.decode(payload, packageResolver)
+                if (decoded == null && !payload.isNullOrBlank()) {
+                    Log.w(TAG, "Malformed compact dump payload from UserService")
+                }
+                decoded
+            } catch (e: RemoteException) {
+                Log.w(TAG, "Shizuku UserService binder error; clearing binder", e)
+                handleUserServiceFailure()
+                null
+            } catch (e: Exception) {
+                Log.w(TAG, "Shizuku UserService dumpParsedSessions failed; clearing binder", e)
+                handleUserServiceFailure()
+                null
+            }
+        }
+    }
+
     private suspend fun executeViaUserService(appContext: Context): String? {
         val service = getOrBindUserService(appContext) ?: return null
         return withTimeoutOrNull(DUMP_TIMEOUT_MS) {
             try {
                 service.dumpAudioFlinger()
+            } catch (e: RemoteException) {
+                Log.w(TAG, "Shizuku UserService binder error; clearing binder", e)
+                handleUserServiceFailure()
+                null
             } catch (e: Exception) {
                 Log.w(TAG, "Shizuku UserService dump failed; clearing binder", e)
-                dumpService = null
-                userServiceBackoffUntilMs = System.currentTimeMillis() + USER_SERVICE_RETRY_COOLDOWN_MS
+                handleUserServiceFailure()
                 null
             }
         }
+    }
+
+    private fun handleUserServiceFailure() {
+        dumpService = null
+        if (_activeTransport.value == DumpTransport.USER_SERVICE) {
+            _activeTransport.value = DumpTransport.NONE
+        }
+        userServiceBackoffUntilMs = System.currentTimeMillis() + USER_SERVICE_RETRY_COOLDOWN_MS
     }
 
     private suspend fun getOrBindUserService(appContext: Context): IShizukuDumpService? {
@@ -351,7 +429,7 @@ object ShizukuHelper {
             val command = arrayOf("dumpsys", "media.audio_flinger")
             val process = method.invoke(null, command, null, null) as? Process
                 ?: return@withTimeoutOrNull null
-            readProcessOutput(process)
+            readProcessOutput(process, "Shizuku reflection")
         } catch (e: Exception) {
             Log.e(TAG, "Execution via Shizuku reflection fallback failed", e)
             null
@@ -364,7 +442,7 @@ object ShizukuHelper {
     private suspend fun executeViaRuntime(): String? = withTimeoutOrNull(DUMP_TIMEOUT_MS) {
         try {
             val process = Runtime.getRuntime().exec(arrayOf("dumpsys", "media.audio_flinger"))
-            readProcessOutput(process)
+            readProcessOutput(process, "local Runtime")
         } catch (e: Exception) {
             Log.e(TAG, "Execution via local Runtime failed", e)
             null
@@ -372,23 +450,29 @@ object ShizukuHelper {
     }
 
     /**
-     * Safely reads stdout from a process with proper resource cleanup.
+     * Safely reads stdout and drains stderr concurrently with bounded caps and timeout reaping.
      */
-    private fun readProcessOutput(process: Process): String {
-        return try {
-            process.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
-                val sb = StringBuilder(16 * 1024)
-                val buffer = CharArray(4096)
-                var bytesRead: Int
-                while (reader.read(buffer).also { bytesRead = it } != -1) {
-                    sb.append(buffer, 0, bytesRead)
+    private fun readProcessOutput(process: Process, sourceLabel: String): String? {
+        return when (val result = SafeProcessRunner.execute(process)) {
+            is SafeProcessRunner.Result.Completed -> {
+                if (result.stdoutTruncated) {
+                    Log.w(TAG, "$sourceLabel stdout exceeded cap and was truncated")
                 }
-                sb.toString()
+                if (result.stderrTruncated) {
+                    Log.w(TAG, "$sourceLabel stderr exceeded cap and was truncated")
+                }
+                if (result.exitCode != 0) {
+                    Log.w(TAG, "$sourceLabel exited with code ${result.exitCode}")
+                }
+                result.stdout.takeIf { it.isNotBlank() }
             }
-        } finally {
-            try {
-                process.destroy()
-            } catch (_: Exception) {
+            is SafeProcessRunner.Result.TimedOut -> {
+                Log.w(TAG, "$sourceLabel timed out (reaped=${result.reaped})")
+                null
+            }
+            is SafeProcessRunner.Result.Failed -> {
+                Log.e(TAG, "$sourceLabel execution failed", result.error)
+                null
             }
         }
     }

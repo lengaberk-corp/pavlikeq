@@ -38,8 +38,9 @@ class EqConfigTest {
 
     @Test fun settingsRoundTripWithoutCatalog() {
         val c = manual.editBand(EqBand(1, 84f, -3.2f, 1.4f, false)).withProfile(profile)
+            .withLimiter(LimiterConfig(isEnabled = false))
             .copy(enabled = false, auto = false, manual = false, strength = 33,
-                preamp = -5.1f, bass = 6, treble = 70, limiter = false)
+                preamp = -5.1f, bass = 6, treble = 70)
         for (value in listOf(c, EqConfig(), c.withPreset(EqPreset.ROCK))) {
             assertEquals(value, ConfigCodec.decode(ConfigCodec.encode(value)))
         }

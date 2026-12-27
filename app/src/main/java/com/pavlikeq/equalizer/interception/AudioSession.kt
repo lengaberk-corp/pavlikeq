@@ -11,6 +11,8 @@ package com.pavlikeq.equalizer.interception
  *                       (e.g., Spotify, Deezer emitting OPEN_AUDIO_EFFECT_CONTROL_SESSION),
  *                       false if intercepted via dumpsys / AudioFlinger tracking (e.g. YouTube, Yandex Music).
  * @property timestamp Time in milliseconds when this session was detected or last updated.
+ * @property usage Audio usage classification when available (e.g., `USAGE_MEDIA`, `USAGE_GAME`, `USAGE_VOICE_COMMUNICATION`).
+ * @property flags Output/track flags when available (e.g., `DIRECT`, `OFFLOAD`, `MMAP`, `FAST`).
  */
 data class AudioSession(
     val sessionId: Int,
@@ -18,5 +20,27 @@ data class AudioSession(
     val uid: Int?,
     val sampleRate: Int = 44100,
     val isCompliant: Boolean,
-    val timestamp: Long = System.currentTimeMillis()
-)
+    val timestamp: Long = System.currentTimeMillis(),
+    val usage: String? = null,
+    val flags: Set<String> = emptySet()
+) {
+    /**
+     * True when the session carries a flag associated with bypassing or failing
+     * to attach standard AudioFlinger DynamicsProcessing effects.
+     */
+    val hasBypassRiskFlag: Boolean
+        get() = FLAG_OFFLOAD in flags || FLAG_DIRECT in flags || FLAG_MMAP in flags
+
+    companion object {
+        const val FLAG_DIRECT = "DIRECT"
+        const val FLAG_OFFLOAD = "OFFLOAD"
+        const val FLAG_MMAP = "MMAP"
+        const val FLAG_FAST = "FAST"
+
+        const val USAGE_MEDIA = "USAGE_MEDIA"
+        const val USAGE_GAME = "USAGE_GAME"
+        const val USAGE_VOICE_COMMUNICATION = "USAGE_VOICE_COMMUNICATION"
+        const val USAGE_ALARM = "USAGE_ALARM"
+        const val USAGE_NOTIFICATION = "USAGE_NOTIFICATION"
+    }
+}

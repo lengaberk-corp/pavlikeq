@@ -1,18 +1,24 @@
 package com.pavlikeq.equalizer.ui
 
-import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import com.pavlikeq.equalizer.interception.ShizukuHelper
 import com.pavlikeq.equalizer.service.EqualizerService
+import com.pavlikeq.equalizer.ui.theme.AppLocaleHelper
 import com.pavlikeq.equalizer.ui.theme.PavlikEqTheme
+import com.pavlikeq.equalizer.ui.theme.buildPavlikColors
+import com.pavlikeq.equalizer.ui.theme.resolveIsDark
 import rikka.shizuku.Shizuku
 
 /**
@@ -29,17 +35,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private val viewModel: EqualizerViewModel by viewModels()
-
-    private val permissionRequestLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val postNotificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            results[Manifest.permission.POST_NOTIFICATIONS] ?: false
-        } else true
-
-        Log.i(TAG, "Permissions result: POST_NOTIFICATIONS=$postNotificationsGranted")
-        viewModel.refreshPermissions()
-    }
 
     private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == ShizukuHelper.SHIZUKU_REQUEST_CODE) {
@@ -59,16 +54,28 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshPermissions()
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleHelper.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "MainActivity onCreate")
 
+        // Request the fastest mode at the current resolution for this window only.
+        @Suppress("DEPRECATION")
+        val screen = windowManager.defaultDisplay
+        val current = screen.mode
+        val rate = screen.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxOfOrNull { it.refreshRate }
+        if (rate != null && rate >= 89f) {
+            window.attributes = window.attributes.apply { preferredRefreshRate = rate }
+        }
+
         window.statusBarColor = 0xFF171816.toInt()
         window.navigationBarColor = 0xFF232421.toInt()
         EqualizerService.start(this)
-
-        // Request runtime permissions if missing
-        requestAppPermissions()
 
         // Register Shizuku lifecycle listeners
         ShizukuHelper.registerListeners(
@@ -78,7 +85,18 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            PavlikEqTheme {
+            val themeMode by viewModel.settings.themeMode.collectAsState()
+            val accentColorHex by viewModel.settings.accentColorHex.collectAsState()
+            val isDark = resolveIsDark(themeMode, isSystemInDarkTheme())
+            val palette = buildPavlikColors(isDark = isDark, accentHex = accentColorHex)
+            LaunchedEffect(isDark, palette.background, palette.surface) {
+                window.statusBarColor = palette.background.toArgb()
+                window.navigationBarColor = palette.surface.toArgb()
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+            PavlikEqTheme(themeMode = themeMode, accentColorHex = accentColorHex) {
                 EqualizerScreen(viewModel = viewModel)
             }
         }
@@ -96,21 +114,5 @@ class MainActivity : ComponentActivity() {
             onPermissionResult = shizukuPermissionListener
         )
         super.onDestroy()
-    }
-
-    private fun requestAppPermissions() {
-        val permissionsToRequest = mutableListOf<String>()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
-        if (permissionsToRequest.isNotEmpty()) {
-            permissionRequestLauncher.launch(permissionsToRequest.toTypedArray())
-        }
     }
 }

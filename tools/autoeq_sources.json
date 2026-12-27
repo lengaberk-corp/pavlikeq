@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "upstream_repo": "https://github.com/jaakkopasanen/AutoEq",
+  "pinned_commit": "7ae0f56d53074872b028649617a22bbb4232feb7",
+  "wrapper_license": "MIT",
+  "wrapper_license_file": "app/src/main/assets/AutoEq-LICENSE.txt",
+  "policy_note": "AutoEq itself is MIT-licensed. Individual third-party measurement databases do NOT ship separate SPDX license files in the pinned AutoEq commit. No source below is claimed to be MIT or Creative Commons. Derived numerical EQ gain tables (not raw measurement CSVs, plots, or editorial text) are included with attribution by default to preserve compatibility with v1.0.1; use --exclude-source <name> or --strict-spdx to exclude any or all unverified-SPDX sources cleanly.",
+  "sources": {
+    "crinacle": {
+      "reference_url": "https://crinacle.com",
+      "url_verified_in_autoeq_readme": true,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Derived AutoEq EQ curve only; no per-source SPDX license in upstream AutoEq.",
+      "attribution": "crinacle (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Innerfidelity": {
+      "reference_url": "https://www.stereophile.com/content/innerfidelity-headphone-measurements",
+      "url_verified_in_autoeq_readme": true,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Derived AutoEq EQ curve only; no per-source SPDX license in upstream AutoEq.",
+      "attribution": "Innerfidelity / Stereophile (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "oratory1990": {
+      "reference_url": "https://www.reddit.com/r/oratory1990/wiki/index/list_of_presets/",
+      "url_verified_in_autoeq_readme": true,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Derived AutoEq EQ curve only; no per-source SPDX license in upstream AutoEq.",
+      "attribution": "oratory1990 (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Super Review": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Super Review (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Rtings": {
+      "reference_url": "https://www.rtings.com/headphones/1-5/graph",
+      "url_verified_in_autoeq_readme": true,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Derived AutoEq EQ curve only; RTINGS website terms restrict raw republication; no per-source SPDX license in upstream AutoEq.",
+      "attribution": "RTINGS.com (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "ToneDeafMonk": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "ToneDeafMonk (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Kuulokenurkka": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Kuulokenurkka (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Hi End Portable": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Hi End Portable (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "HypetheSonics": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "HypetheSonics (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Regan Cipher": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Regan Cipher (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Jaytiss": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Jaytiss (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Headphone.com Legacy": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Noted as legacy headphone.com measurements in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Headphone.com Legacy (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Filk": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Filk (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Harpo": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Harpo (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "kr0mka": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "kr0mka (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Fahryst": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Fahryst (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "RikudouGoku": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "RikudouGoku (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "DHRME": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "DHRME (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Kazi": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Kazi (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "freeryder05": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "freeryder05 (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Auriculares Argentina": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Auriculares Argentina (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Bakkwatan": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Bakkwatan (via jaakkopasanen/AutoEq, MIT)"
+    },
+    "Ted's Squig Hoard": {
+      "reference_url": null,
+      "url_verified_in_autoeq_readme": false,
+      "spdx_license": null,
+      "license_status": "UNSPECIFIED_THIRD_PARTY",
+      "redistribution_note": "Not separately linked in AutoEq README.md; no per-source SPDX license.",
+      "attribution": "Ted's Squig Hoard (via jaakkopasanen/AutoEq, MIT)"
+    }
+  }
+}

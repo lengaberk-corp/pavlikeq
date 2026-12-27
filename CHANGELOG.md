@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.0](https://github.com/lengaberk-corp/pavlikeq/releases/tag/v1.1.0) — 2026-12-27
+
+Major DSP, AutoEQ, routing and UI update.
+
+### Added
+- Configurable 5–32 band EQ (`EqConfig` v3) with 7 filter types, stereo balance, optional L/R EQ, configurable limiter/compressor (MBC), and latency mode selector.
+- AutoEQ v2 catalog (6,033 profiles, 127-band curve, licensing registry) with ranked fuzzy search, filters, and curve preview.
+- Zero-permission SAF full backup/restore (SHA-256 verified, v1/v2 compatible) and `ParametricEQ.txt` / `GraphicEQ.txt` import/export.
+- Device Profile Manager (custom wired aliases, opt-in BT/USB disambiguation), per-app compatibility rules, and Quick Settings tile.
+- Light/Dark/System themes, accent color picker (10 presets + custom HEX/HSV), English & Russian UI localization, adaptive tablet/landscape layouts, and TalkBack actions.
+- Interactive response chart (drag, pinch, zoom, optional labels), diagnostics export, and background-protection permissions screen.
+
+### Fixed & Improved
+- Fixed session-0 effect flapping loop when another equalizer takes control (exponential backoff with 10 s stability window).
+- Improved curve fitting with regularized weighted least squares, sum-before-clamp stopbands, and sample-rate-aware routing.
+- Unified auto headroom across positive limiter/compressor post-gain settings.
+- Hardened Shizuku IPC (in-process parsing, payload/timeout caps), audio session tracking, atomic config persistence, and service restarts.
+- Smoother slider/chart gestures and double-buffered visualizer rendering.
+
 ## [1.0.1](https://github.com/lengaberk-corp/pavlikeq/releases/tag/v1.0.1) — 2026-12-26
 
 F-Droid packaging and compliance release.

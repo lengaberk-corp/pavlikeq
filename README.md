@@ -1,21 +1,20 @@
 ![PavlikEQ — Equalizer for Android](docs/assets/banner.svg)
 
-[Download the APK](https://github.com/lengaberk-corp/pavlikeq/releases/latest) · Android 9 or newer · English interface · No root required
+[Download the APK](https://github.com/lengaberk-corp/pavlikeq/releases/latest) · Android 9 or newer · English / Русский · No root required
 
-PavlikEQ lets you tune music from other apps. Pick your headphones from 6,033 offline AutoEQ profiles, then fine-tune the sound with ten sliders. PavlikEQ maps the combined curve to 32 bands in Android’s built-in equalizer. When you switch back to the phone speaker, PavlikEQ restores its settings.
+PavlikEQ lets you tune music from other apps. Pick your headphones from 6,033 offline AutoEQ profiles, then fine-tune the sound with 5 to 32 parametric bands. PavlikEQ fits the combined curve onto 32 bands in Android’s built-in `DynamicsProcessing` effect and restores saved settings per audio output.
 
-![The same EQ settings with the spectrum, waveform and orbit displays](screenshots/visualizers.png)
-
-[Watch the visualizers](docs/assets/visualizers-demo.gif) · [Full recording](screenshots/visualizers.mp4)
+![Curve (Orange), Spectrum (Purple), Wave (Pink), and Orbit (Green) displays with matching accent colors](screenshots/visualizers.png)
 
 ## First listen
 
 1. Start playback and check the output shown under **PavlikEQ**.
-2. Open **AutoEQ**, search for your headphones and adjust the correction strength.
-3. In **Equalizer**, drag a slider to change its gain. Tap the frequency below the sliders to adjust the center frequency and Q. Double-tap a slider to reset its gain.
-4. Save a setup in **Saved** to recall it later. **Sound** shows how much the app lowered the input level to leave room for boosts.
+2. Open **AutoEQ**, search for your headphones, preview the curve, and adjust the correction strength.
+3. In **Equalizer**, pick a band count (5–32) and drag sliders or the curve directly. Tap a frequency or the gear button to edit filter type, center frequency, and Q. Double-tap a slider to reset its gain.
+4. Save setups or export/import backups (`ParametricEQ.txt`, `GraphicEQ.txt`, or full JSON) in **Saved**.
+5. In **Settings**, switch between **System / Light / Dark** themes, pick an **Accent Color** (10 presets or custom HEX/HSV), change the language (**English / Русский**), and configure device profiles, per-app rules, headroom, limiter, or background permissions.
 
-If the sound stays the same, check **Sound → Audio sessions**. Some players need [extra session detection](COMPATIBILITY.md) through Shizuku or ADB. Effects can also depend on the phone and audio output.
+If the sound stays the same, check **Settings → Audio sessions**. Some players need [extra session detection](COMPATIBILITY.md) through Shizuku or ADB. Effects can also depend on the phone and audio output.
 
 ## Build
 

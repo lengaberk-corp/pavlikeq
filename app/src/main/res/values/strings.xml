@@ -1,3 +1,503 @@
 <resources>
     <string name="app_name">PavlikEQ</string>
+
+    <!-- Navigation & Status -->
+    <string name="tab_equalizer">Equalizer</string>
+    <string name="tab_autoeq">AutoEQ</string>
+    <string name="tab_saved">Saved</string>
+    <string name="tab_sound">Settings</string>
+    <string name="status_service_stopped">Service stopped</string>
+    <string name="status_processing_off">Processing off</string>
+    <string name="status_waiting_audio">Waiting for audio</string>
+    <string name="status_on">On</string>
+    <string name="status_line_format">%1$s · %2$s</string>
+    <string name="action_turn_on">Turn on processing</string>
+    <string name="action_turn_off">Turn off processing</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_done">Done</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_overwrite">Overwrite</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_duplicate">Copy</string>
+    <string name="action_import">Import</string>
+    <string name="action_export">Export</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="tile_state_on">On</string>
+    <string name="tile_state_off">Off</string>
+    <string name="tile_state_unavailable">Unavailable</string>
+    <string name="tile_no_profile">No profile</string>
+
+    <!-- Service Notifications -->
+    <string name="notif_channel_name">PavlikEQ Audio Engine</string>
+    <string name="notif_channel_desc">Equalizer status and controls</string>
+    <string name="notif_processing_off">Processing off</string>
+    <string name="notif_waiting_session">Waiting for audio session</string>
+    <string name="notif_processing_on_format">Processing on · %1$s</string>
+    <string name="notif_action_turn_on">Turn on</string>
+    <string name="notif_action_turn_off">Turn off</string>
+    <string name="notif_action_stop">Stop</string>
+
+    <!-- Playback Panel & Visualizer -->
+    <string name="mode_curve">Curve</string>
+    <string name="mode_spectrum">Spectrum</string>
+    <string name="mode_wave">Wave</string>
+    <string name="mode_orbit">Orbit</string>
+    <string name="cd_overlay_spectrum">Overlay spectrum on EQ curve</string>
+    <string name="cd_fullscreen">Fullscreen</string>
+    <string name="cd_exit_fullscreen">Exit fullscreen</string>
+    <string name="viz_waiting_audio">Waiting for audio</string>
+    <string name="viz_no_audio_retry">No audio access · Retry</string>
+    <string name="viz_permission_required">Audio access is required for visualization</string>
+    <string name="cd_visualizer_state">%1$s visualizer, %2$s</string>
+    <string name="viz_state_silent">silent</string>
+    <string name="viz_state_active">active</string>
+    <string name="viz_state_unavailable">audio access unavailable</string>
+
+    <!-- ResponseChart & Interactive Graph -->
+    <string name="chart_legend_combined">Combined</string>
+    <string name="chart_legend_analytical">Analytical</string>
+    <string name="chart_legend_projected">DSP 32-band</string>
+    <string name="chart_legend_autoeq">AutoEQ target</string>
+    <string name="chart_legend_headroom">Headroom %1$s dB</string>
+    <string name="chart_readout_format">B%1$d · %2$s · %3$s dB · Q %4$s</string>
+    <string name="chart_readout_nogain_format">B%1$d · %2$s · %3$s · Q %4$s</string>
+    <string name="chart_band_disabled">Off</string>
+    <string name="chart_hint">Drag node: freq/gain · Pinch or wheel: Q</string>
+    <string name="cd_response_chart">Equalizer response graph. Band %1$d selected: %2$s, %3$s, Q %4$s</string>
+    <string name="cd_band_state_disabled">bypassed</string>
+    <string name="a11y_prev_band">Previous band</string>
+    <string name="a11y_next_band">Next band</string>
+    <string name="a11y_gain_up">Increase gain 0.5 dB</string>
+    <string name="a11y_gain_down">Decrease gain 0.5 dB</string>
+    <string name="a11y_freq_up">Increase frequency</string>
+    <string name="a11y_freq_down">Decrease frequency</string>
+    <string name="a11y_q_up">Increase Q factor</string>
+    <string name="a11y_q_down">Decrease Q factor</string>
+    <string name="a11y_toggle_band">Toggle band enabled</string>
+    <string name="a11y_reset_band">Reset selected band</string>
+    <string name="a11y_layer_toggle_analytical">Analytical curve</string>
+    <string name="a11y_layer_toggle_projected">Projected 32-band</string>
+    <string name="a11y_layer_toggle_headroom">Headroom line</string>
+    <string name="cd_chart_settings">Chart display settings</string>
+    <string name="chart_show_legend">Show labels</string>
+
+    <!-- Main EQ & Manual Controls -->
+    <string name="autoeq_title">AutoEQ</string>
+    <string name="autoeq_with_strength">AutoEQ · %1$d%%</string>
+    <string name="autoeq_select_headphones">Select headphones</string>
+    <string name="my_eq_title">My EQ</string>
+    <string name="preset_custom">Custom</string>
+    <string name="cd_presets">Presets</string>
+    <string name="cd_manual_eq">Manual equalizer</string>
+    <string name="cd_band_count">%1$d bands</string>
+    <string name="channel_left_short">L</string>
+    <string name="channel_right_short">R</string>
+    <string name="channel_left_label">Left</string>
+    <string name="channel_right_label">Right</string>
+    <string name="cd_edit_band">Filter type, frequency and Q</string>
+    <string name="cd_decrease_db">Decrease by 0.1 dB</string>
+    <string name="cd_increase_db">Increase by 0.1 dB</string>
+    <string name="cd_reset_band">Reset band</string>
+    <string name="dialog_band_title">Band %1$d</string>
+    <string name="dialog_band_title_channel">Band %1$d (%2$s)</string>
+    <string name="label_band_enabled">Band enabled</string>
+    <string name="label_filter_type">Filter type</string>
+    <string name="filter_type_projection_note">%1$s — fitted analytically onto 32 DynamicsProcessing bands.</string>
+    <string name="label_gain">Gain</string>
+    <string name="label_frequency">Frequency</string>
+    <string name="label_q_factor">Q factor</string>
+    <string name="q_factor_hint">Higher Q narrows the band. Log-scaled for precise low-Q tuning.</string>
+    <string name="cd_fader_label">%1$d Hz %2$s</string>
+
+    <!-- AutoEQ Page -->
+    <string name="autoeq_search_placeholder">Brand or model (typos &amp; accents OK)</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_brand">Brand</string>
+    <string name="filter_with_metadata">With metadata</string>
+    <string name="autoeq_subtitle">Inspect response curves &amp; metadata before applying.</string>
+    <string name="label_strength">Strength</string>
+    <string name="action_export_graphiceq">Export GraphicEQ</string>
+    <string name="action_export_parametric">Export Parametric</string>
+    <string name="action_remove_profile">Remove profile</string>
+    <string name="autoeq_catalog_loading_failed">Failed to load catalog · Retry</string>
+    <string name="autoeq_nothing_found">Nothing found. Try a shorter query or clear filters.</string>
+    <string name="autoeq_header_catalog">CATALOG · %1$d</string>
+    <string name="autoeq_header_found">FOUND · %1$d</string>
+    <string name="autoeq_legacy_badge">LEGACY v1 FALLBACK</string>
+    <string name="autoeq_alt_sources">Alt sources: %1$s</string>
+    <string name="autoeq_extreme_dip">Extreme dip</string>
+    <string name="dialog_filter_source">Filter by source</string>
+    <string name="dialog_filter_brand">Filter by brand</string>
+    <string name="filter_list_placeholder">Filter list…</string>
+    <string name="filter_all">All</string>
+    <string name="filter_all_selected">All (selected)</string>
+    <string name="dialog_import_error">Import error</string>
+    <string name="msg_export_success">Exported successfully.</string>
+    <string name="msg_export_failed">Export failed: %1$s</string>
+    <string name="msg_read_failed">Failed to read file: %1$s</string>
+
+    <!-- AutoEQ Preview Dialog -->
+    <string name="preview_measured_points">Measured (%1$d-pt)</string>
+    <string name="preview_dsp_32">DSP 32-band</string>
+    <string name="preview_combined">Combined</string>
+    <string name="preview_brand_model">Brand / Model</string>
+    <string name="preview_peak_gain">Peak gain</string>
+    <string name="preview_rec_preamp">Rec. preamp</string>
+    <string name="preview_alt_upstream">Alt upstream</string>
+    <string name="preview_dataset">Dataset</string>
+    <string name="preview_notes">Notes</string>
+    <string name="preview_clipping_warning">Auto headroom is OFF. Peak gain is %1$s dB — enable Auto headroom or lower preamp to avoid clipping.</string>
+    <string name="preview_parametric_filters">Parametric filters (%1$d)</string>
+    <string name="preview_more_filters">… and %1$d more</string>
+    <string name="preview_clamp_note">Note: loading into manual bands clamps gain to ±15 dB and Q to 0.1–18.0.</string>
+    <string name="preview_apply_autoeq">Apply as AutoEQ correction</string>
+    <string name="preview_load_manual">Load into editable manual EQ</string>
+
+    <!-- Saved & Backup Page -->
+    <string name="saved_title">Saved</string>
+    <string name="saved_subtitle">Your latest settings are saved automatically. Create a snapshot or export a full backup.</string>
+    <string name="saved_save_current">Save current settings</string>
+    <string name="backup_card_title">Backup &amp; Export (SAF)</string>
+    <string name="backup_card_desc">Uses Android Storage Access Framework (no storage permissions required). Includes device aliases, per-app rules, and theme.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_restore">Restore backup</string>
+    <string name="saved_open_in_eq">Open in EQ</string>
+    <string name="saved_custom">Custom</string>
+    <string name="saved_my_eq_off">My EQ off</string>
+    <string name="saved_band_label">%1$d-band</string>
+    <string name="dialog_restore_title">Restore backup preview</string>
+    <string name="backup_preview_summary">Devices: %1$d · Presets: %2$d · Aliases: %3$d · App rules: %4$d\nSchema v%5$d · Exported: %6$s</string>
+    <string name="backup_conflicts_warning">Conflicts detected: %1$d device(s), %2$d preset(s).</string>
+    <string name="backup_conflict_handling">Conflict handling:</string>
+    <string name="backup_restore_result">Restored %1$d device(s), %2$d preset(s) (skipped %3$d, renamed %4$d).</string>
+    <string name="backup_error_title">Backup / Export error</string>
+    <string name="dialog_new_config">New config</string>
+    <string name="label_name">Name</string>
+    <string name="error_name_taken">Name is already taken</string>
+    <string name="dialog_confirm_target">%1$s \"%2$s\"?</string>
+    <string name="dialog_delete_note">Current sound will not change.</string>
+    <string name="dialog_overwrite_note">This snapshot will be replaced with your current settings.</string>
+
+    <!-- Sound Page -->
+    <string name="sound_title">Settings</string>
+    <string name="label_preamp">Preamp</string>
+    <string name="label_auto_headroom">Auto headroom</string>
+    <string name="preamp_headroom_comp">Curve peak %1$s dB · Compensation %2$s dB · Input %3$s dB</string>
+    <string name="preamp_headroom_ok">Curve peak %1$s dB · Headroom sufficient · Input %2$s dB</string>
+    <string name="preamp_headroom_off">Peak %1$s dB · Input %2$s dB</string>
+    <string name="preamp_headroom_clip_warning">Peak %1$s dB · Input %2$s dB · Clipping possible!</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_caption">Theme preference is saved locally and included in backups.</string>
+    <string name="label_accent_colors">Accent Colors</string>
+    <string name="accent_colors_title">Accent Colors</string>
+    <string name="accent_colors_caption">Choose an accent color for highlights, controls, and visualizers, or create your own.</string>
+    <string name="accent_colors_custom_section">CUSTOM</string>
+    <string name="accent_colors_create_custom">Create custom color</string>
+    <string name="accent_colors_preview_label">Preview</string>
+    <string name="accent_colors_hue">Hue</string>
+    <string name="accent_colors_saturation">Saturation</string>
+    <string name="accent_colors_brightness">Brightness</string>
+    <string name="accent_colors_hex_label">HEX code</string>
+    <string name="accent_colors_hex_error">Enter a 6-digit HEX color (e.g. #FF8A50)</string>
+    <string name="accent_colors_name_label">Name (optional)</string>
+    <string name="label_language">Language</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_russian" translatable="false">Русский</string>
+    <string name="language_caption">If the system language is Russian, Russian is selected automatically; otherwise English is used. Saved locally.</string>
+
+    <!-- Device Profile Manager -->
+    <string name="section_device_profiles">Device profiles</string>
+    <string name="device_profiles_caption">Create independent aliases for multiple wired headphones (e.g., Simgot EW200, Moondrop Aria).</string>
+    <string name="device_add_alias">New alias</string>
+    <string name="device_restore_generic_wired">Restore generic wired</string>
+    <string name="device_active_badge">Active</string>
+    <string name="device_builtin_badge">Built-in</string>
+    <string name="device_use_profile">Use</string>
+    <string name="device_reset_profile">Reset</string>
+    <string name="device_create_dialog_title">New headphone / device alias</string>
+    <string name="device_rename_dialog_title">Rename profile</string>
+    <string name="device_delete_dialog_title">Delete \"%1$s\"?</string>
+    <string name="device_delete_dialog_body">This removes the alias and its isolated config. Other profiles will not be affected.</string>
+    <string name="device_reset_dialog_title">Reset \"%1$s\"?</string>
+    <string name="device_reset_dialog_body">All bands, tone, preamp, and AutoEQ settings for this profile will reset to flat defaults.</string>
+    <string name="device_disambig_title">Optional device disambiguation</string>
+    <string name="device_disambig_bt">Opt-in Bluetooth identifier matching</string>
+    <string name="device_disambig_bt_desc">Requires API 31+ BLUETOOTH_CONNECT only when enabled. Never collected silently.</string>
+    <string name="device_disambig_bt_grant">Grant Bluetooth permission</string>
+    <string name="device_disambig_usb">Opt-in USB VID:PID matching</string>
+    <string name="device_disambig_usb_desc">Matches USB audio adapters when descriptors are exposed by Android.</string>
+    <string name="device_output_type">Output type</string>
+    <string name="device_config_ref">Config ID: %1$s</string>
+    <plurals name="device_profile_count">
+        <item quantity="one">%d profile</item>
+        <item quantity="other">%d profiles</item>
+    </plurals>
+
+    <!-- Per-App Rules -->
+    <string name="section_per_app_rules">Per-app compatibility</string>
+    <string name="per_app_mode_all">Process all (blocklist)</string>
+    <string name="per_app_mode_allowlist">Allowlist only</string>
+    <string name="per_app_search_placeholder">Search apps or package name</string>
+    <string name="per_app_filter_all">All</string>
+    <string name="per_app_filter_configured">Configured</string>
+    <string name="per_app_filter_stale">Not installed</string>
+    <string name="per_app_rule_default">Default</string>
+    <string name="per_app_rule_allow">Allow</string>
+    <string name="per_app_rule_bypass">Bypass</string>
+    <string name="per_app_rule_block">Block</string>
+    <string name="per_app_stale_badge">Not installed</string>
+    <string name="per_app_add_package">Add package manually</string>
+    <string name="per_app_add_package_hint">com.example.player</string>
+    <string name="per_app_precedence_note">Precedence: 1) Bypass/Block rule · 2) Allow rule · 3) Default mode.</string>
+    <string name="per_app_global_limit_title">Global session limitation</string>
+    <string name="per_app_global_limit_default">Android global session 0 processes the mixed output. Individual per-app bypass cannot be guaranteed on OFFLOAD, DIRECT, MMAP, or global mix paths.</string>
+    <string name="per_app_isolation_active">Per-session isolation active for current verified sessions.</string>
+    <string name="per_app_no_sessions">No active playback sessions to match right now.</string>
+    <plurals name="per_app_rule_count">
+        <item quantity="one">%d rule configured</item>
+        <item quantity="other">%d rules configured</item>
+    </plurals>
+
+    <!-- Limiter, Compressor, Tone, Stereo, Engine, Diagnostics -->
+    <string name="section_limiter">Limiter</string>
+    <string name="label_peak_limiter">Peak limiter</string>
+    <string name="limiter_caption">Sample-domain peak limiter (not oversampled true-peak limiting). Tames peaks above %1$s dB.</string>
+    <string name="limiter_gentle">Gentle (-1 dB, 10:1)</string>
+    <string name="limiter_brickwall">Brickwall (-0.3 dB)</string>
+    <string name="limiter_show_params">Tune limiter parameters</string>
+    <string name="limiter_hide_params">Hide limiter parameters</string>
+    <string name="section_compressor">Compressor (MBC)</string>
+    <string name="label_enable_compressor">Enable compressor</string>
+    <string name="compressor_caption">Allocated on the Android DSP backend only while enabled. Leave off to save HAL resources.</string>
+    <string name="compressor_wideband">Wideband (1-band)</string>
+    <string name="compressor_3band">3-band MBC</string>
+    <string name="compressor_show_params">Tune compressor parameters</string>
+    <string name="compressor_hide_params">Hide compressor parameters</string>
+    <string name="label_threshold">Threshold</string>
+    <string name="label_ratio">Ratio</string>
+    <string name="label_attack">Attack</string>
+    <string name="label_release">Release</string>
+    <string name="label_knee_width">Knee width</string>
+    <string name="label_post_gain">Post-gain</string>
+    <string name="section_tone">Tone &amp; curve</string>
+    <string name="label_rbj_mode">RBJ analytical WLS curve</string>
+    <string name="rbj_mode_on_desc">Analytical RBJ cascade fitted onto 32 DynamicsProcessing bands with weighted least squares.</string>
+    <string name="rbj_mode_off_desc">Classic raised-cosine curve (original default sound parity).</string>
+    <string name="label_bass">Bass</string>
+    <string name="label_treble">Treble</string>
+    <string name="tone_show_advanced">Configure bass/treble freq &amp; Q</string>
+    <string name="tone_hide_advanced">Hide tone frequency &amp; Q</string>
+    <string name="label_bass_freq">Bass frequency</string>
+    <string name="label_bass_q">Bass Q</string>
+    <string name="label_treble_freq">Treble frequency</string>
+    <string name="label_treble_q">Treble Q</string>
+    <string name="section_stereo">Stereo</string>
+    <string name="label_balance">Balance</string>
+    <string name="balance_center">Center</string>
+    <string name="balance_left">%1$d%% L</string>
+    <string name="balance_right">%1$d%% R</string>
+    <string name="action_center_balance">Center balance</string>
+    <string name="balance_caption">Attenuation-only panning via per-channel input gain (never boosts above headroom).</string>
+    <string name="balance_unsupported">Stereo balance is unsupported by the active DSP backend.</string>
+    <string name="label_independent_lr">Independent L / R EQ</string>
+    <string name="independent_lr_desc">When enabled, Equalizer tab exposes separate L and R band editors (uses per-channel Pre-EQ).</string>
+    <string name="independent_lr_unsupported">Independent L/R EQ is unsupported by this backend.</string>
+    <string name="section_engine">Audio engine</string>
+    <string name="label_custom_frame_duration">Custom preferred frame duration</string>
+    <string name="label_preferred_frame_duration">Preferred frame duration</string>
+    <string name="frame_duration_caption">Requested frame duration is advisory; the Android HAL determines actual buffer latency.</string>
+    <string name="label_pre_post_split">Experimental Pre-EQ + Post-EQ split</string>
+    <string name="pre_post_split_caption">Default off. Places AutoEQ in Pre-EQ and Manual EQ in Post-EQ; see Stage 2 report for OEM trade-offs.</string>
+    <string name="latency_time_res_warning_title">Time resolution compatibility warning</string>
+    <string name="latency_time_res_fallback_body">This device\'s audio HAL rejected Time resolution (%1$s). PavlikEQ fell back to Frequency resolution to keep EQ active. To fix: switch back to Frequency resolution, or disable custom frame duration / try 10–20 ms.</string>
+    <string name="latency_time_res_no_session_body">No audio session is currently captured in Time resolution. To fix: switch back to Frequency resolution, toggle processing off and on, or restart playback.</string>
+    <string name="latency_switch_to_freq">Switch to Frequency resolution</string>
+    <string name="latency_mode_compatibility_note">On some Android/OEM audio HALs, Time resolution may fail to attach or stop capturing audio. If that happens, switch back to Frequency resolution, use 10–20 ms frame duration, or restart playback.</string>
+    <string name="section_sessions">Audio sessions</string>
+    <string name="sessions_summary">%1$s · Attached sessions: %2$d</string>
+    <string name="sessions_enhanced_enabled">Enhanced audio session detection is enabled.</string>
+    <string name="sessions_shizuku_hint">If your player is not detected, Shizuku can help find its audio session.</string>
+    <string name="action_connect_shizuku">Connect Shizuku</string>
+    <string name="sessions_shizuku_retry">Start Shizuku and try again.</string>
+    <string name="section_diagnostics">Diagnostics</string>
+    <string name="diag_copy_report">Copy anonymized report</string>
+    <string name="diag_copied_report">Copied anonymized report</string>
+    <string name="diag_battery_guide">OEM battery guide (external info)</string>
+    <string name="diag_battery_guide_url" translatable="false">https://dontkillmyapp.com</string>
+    <string name="autoeq_attribution" translatable="false">AutoEQ profiles · Jaakko Pasanen · MIT\ngithub.com/jaakkopasanen/AutoEq</string>
+
+    <!-- Units & Common Values -->
+    <string name="unit_db">%1$s dB</string>
+    <string name="unit_hz">%1$d Hz</string>
+    <string name="unit_ms">%1$s ms</string>
+    <string name="unit_ms_int">%1$d ms</string>
+    <string name="value_unknown">Unknown</string>
+    <string name="value_none">none</string>
+    <string name="value_on">ON</string>
+    <string name="value_off">OFF</string>
+    <string name="value_available">available</string>
+    <string name="value_unavailable">unavailable</string>
+    <string name="session_label_format">Session #%1$d</string>
+    <string name="session_zero_kept">session 0 kept</string>
+    <string name="autoeq_meta_preamp">Preamp %1$s dB</string>
+    <string name="autoeq_meta_peak">Peak %1$s dB</string>
+    <string name="autoeq_meta_rec_preamp">Rec. preamp %1$s dB</string>
+    <string name="autoeq_default_import_name">Imported EQ</string>
+    <string name="export_default_current_name">PavlikEQ Current</string>
+    <string name="backup_rejected_format">Backup rejected (no data modified):\n%1$s</string>
+    <string name="backup_warning_format">Warning: %1$s</string>
+    <string name="backup_restore_failed">Restore failed</string>
+    <string name="device_copy_from_active">Copy settings from %1$s</string>
+    <string name="device_band_count_label">%1$d-band</string>
+    <string name="per_app_rule_default_upper">DEFAULT</string>
+    <string name="per_app_expand_button">%1$s (%2$d)</string>
+
+    <!-- Diagnostics Details -->
+    <string name="diag_health_label">DSP health: %1$s</string>
+    <string name="diag_health_healthy">Healthy</string>
+    <string name="diag_health_recovering">Recovering (%1$d)</string>
+    <string name="diag_health_degraded">Degraded (recovery paused)</string>
+    <string name="diag_transport_none">None (broadcast / session 0)</string>
+    <string name="diag_transport_user_service">Shizuku UserService (compact IPC)</string>
+    <string name="diag_transport_reflection">Shizuku reflection fallback</string>
+    <string name="diag_transport_local">Local ADB DUMP</string>
+    <string name="diag_backend_line">Backend: %1$s</string>
+    <string name="diag_transport_line">Transport: %1$s</string>
+    <string name="diag_output_line">Output: %1$s (%2$s)</string>
+    <string name="diag_session_ids_line">Active DSP session IDs: %1$s</string>
+    <string name="diag_sample_rate_line">Sample rate: %1$s</string>
+    <string name="diag_hal_buffer_line">HAL reported buffer: %1$d frames</string>
+    <string name="diag_binder_calls_line">Binder IPC calls: %1$d total (%2$d last)</string>
+    <string name="diag_curve_fit_line">Curve fit: max=%1$s dB, rms=%2$s dB, worst=%3$d Hz (%4$d µs)</string>
+    <string name="diag_bypass_warning_line">Bypass warning: %1$d session(s) with %2$s</string>
+    <string name="diag_dp_line">DynamicsProcessing: %1$s</string>
+    <string name="diag_last_error_line">Last error: %1$s</string>
+    <string name="diag_service_start_line">Service start: %1$s</string>
+
+    <!-- Filter Types -->
+    <string name="filter_peaking">Peaking</string>
+    <string name="filter_low_shelf">Low shelf</string>
+    <string name="filter_high_shelf">High shelf</string>
+    <string name="filter_low_pass">Low pass</string>
+    <string name="filter_high_pass">High pass</string>
+    <string name="filter_band_pass">Band pass</string>
+    <string name="filter_notch">Notch</string>
+
+    <!-- EQ Presets -->
+    <string name="preset_flat">Flat</string>
+    <string name="preset_bass_boost">Bass boost</string>
+    <string name="preset_bass_cut">Bass cut</string>
+    <string name="preset_vocal">Vocal</string>
+    <string name="preset_treble_boost">Treble boost</string>
+    <string name="preset_rock">Rock</string>
+    <string name="preset_electronic">Electronic</string>
+    <string name="preset_acoustic">Acoustic</string>
+
+    <!-- Latency Modes -->
+    <string name="latency_freq_name">Frequency resolution</string>
+    <string name="latency_freq_desc">Better low-frequency EQ precision, higher processing latency.</string>
+    <string name="latency_time_name">Time resolution</string>
+    <string name="latency_time_desc">Lower processing latency, reduced low-frequency EQ resolution.</string>
+
+    <!-- Backup Conflict Strategies -->
+    <string name="backup_strategy_skip">Skip existing</string>
+    <string name="backup_strategy_overwrite">Overwrite existing</string>
+    <string name="backup_strategy_rename">Keep both (rename)</string>
+
+    <!-- Audio Output Types -->
+    <string name="output_speaker">Speaker</string>
+    <string name="output_builtin_speaker">Built-in Speaker</string>
+    <string name="output_wired">Wired Headphones</string>
+    <string name="output_wired_generic">Wired Headphones (Generic)</string>
+    <string name="output_bluetooth">Bluetooth Audio</string>
+    <string name="output_usb">USB Audio</string>
+    <string name="output_other">Audio Output</string>
+
+    <!-- AutoEQ Metadata Labels -->
+    <string name="form_in_ear">In-Ear</string>
+    <string name="form_over_ear">Over-Ear</string>
+    <string name="form_on_ear">On-Ear</string>
+    <string name="form_earbud">Earbud</string>
+    <string name="autoeq_type_graphic32">Graphic 32</string>
+    <string name="autoeq_type_graphic127">Graphic 127</string>
+    <string name="autoeq_type_parametric">Parametric</string>
+    <string name="autoeq_type_hybrid">Hybrid</string>
+    <string name="preamp_origin_explicit">Explicit preamp</string>
+    <string name="preamp_origin_derived">Derived from peak</string>
+    <string name="preamp_origin_none">None</string>
+
+    <!-- Background Protection & Permissions -->
+    <string name="section_permissions">Background &amp; permissions</string>
+    <string name="perm_dialog_title">Keep equalizer active in background</string>
+    <string name="perm_dialog_subtitle">Android may stop or throttle background apps to save battery. Grant these permissions so PavlikEQ keeps processing audio without interruptions.</string>
+    <string name="perm_dialog_all_ok_title">Background protection active</string>
+    <string name="perm_dialog_all_ok_subtitle">All recommended background settings are configured. You can review optional permissions below.</string>
+    <string name="perm_banner_title">Background protection incomplete</string>
+    <string name="perm_banner_subtitle">Missing: %1$d · Tap to grant and see why</string>
+    <string name="perm_summary_ok">Protected · All essential settings configured</string>
+    <string name="perm_summary_missing">Needs setup: %1$d</string>
+    <string name="perm_status_granted">Allowed</string>
+    <string name="perm_status_needed">Required</string>
+    <string name="perm_status_recommended">Recommended</string>
+    <string name="perm_status_restricted">Restricted</string>
+    <string name="perm_status_optional">Optional</string>
+    <string name="perm_check_on_launch">Check permissions on launch</string>
+    <string name="perm_check_on_launch_desc">Show a reminder at startup if background protection settings are missing.</string>
+    <string name="perm_later">Later</string>
+    <string name="perm_dont_remind">Don\'t show on launch</string>
+    <string name="perm_optional_header">Optional permissions (%1$d)</string>
+    <string name="perm_mark_done">I allowed it</string>
+    <string name="perm_marked_done">Marked as done</string>
+    <string name="perm_action_manage">Manage</string>
+    <string name="perm_battery_title">Battery optimization</string>
+    <string name="perm_battery_desc">Prevents Android Doze from pausing or killing the audio engine when the screen is off or you switch apps.</string>
+    <string name="perm_battery_action">Set unrestricted</string>
+    <string name="perm_bg_restriction_title">Background activity</string>
+    <string name="perm_bg_restriction_desc">Android currently restricts background activity for PavlikEQ. Switch battery usage to Unrestricted so playback processing never cuts out.</string>
+    <string name="perm_bg_restriction_ok_desc">Background activity is allowed by Android.</string>
+    <string name="perm_autostart_title">Launch management / Auto-start (%1$s)</string>
+    <string name="perm_autostart_title_generic">Launch management / Auto-start</string>
+    <string name="perm_autostart_desc_xiaomi">Xiaomi/Redmi/POCO often kills apps in the background. Enable Autostart and set Battery saver to No restrictions.</string>
+    <string name="perm_autostart_desc_huawei">Huawei/Honor aggressively closes background services. Set App launch to Manage manually and enable Auto-launch, Secondary launch, and Run in background.</string>
+    <string name="perm_autostart_desc_samsung">Samsung puts unused apps to sleep. Set Battery to Unrestricted and exclude PavlikEQ from Sleeping / Deep sleeping apps.</string>
+    <string name="perm_autostart_desc_oneplus">OnePlus may kill background audio apps. Allow Auto-launch and Background activity in battery settings.</string>
+    <string name="perm_autostart_desc_oppo">OPPO/Realme restricts background startup. Enable Allow auto-launch and Allow background activity.</string>
+    <string name="perm_autostart_desc_vivo">Vivo/iQOO limits background processes. Enable Autostart and allow high background power consumption.</string>
+    <string name="perm_autostart_desc_asus">ASUS Auto-start Manager blocks background services. Allow PavlikEQ in Auto-start Manager.</string>
+    <string name="perm_autostart_desc_meizu">Meizu closes background apps automatically. Allow running in background and standby in app settings.</string>
+    <string name="perm_autostart_desc_transsion">Tecno/Infinix/Itel restricts auto-start. Allow Auto-start and disable battery restrictions for PavlikEQ.</string>
+    <string name="perm_autostart_desc_generic">Check your device battery and app launch settings so the system does not close PavlikEQ in the background.</string>
+    <string name="perm_autostart_note">Android does not let apps read this toggle automatically — tap \"I allowed it\" once configured.</string>
+    <string name="perm_oem_xiaomi">Xiaomi / HyperOS</string>
+    <string name="perm_oem_huawei">Huawei / Honor</string>
+    <string name="perm_oem_samsung">Samsung</string>
+    <string name="perm_oem_oneplus">OnePlus</string>
+    <string name="perm_oem_oppo">OPPO / Realme</string>
+    <string name="perm_oem_vivo">Vivo / iQOO</string>
+    <string name="perm_oem_asus">ASUS</string>
+    <string name="perm_oem_meizu">Meizu</string>
+    <string name="perm_oem_transsion">Tecno / Infinix / Itel</string>
+    <string name="perm_notif_title">Notifications</string>
+    <string name="perm_notif_desc">Shows the persistent foreground service notification with quick on/off controls. Helps prevent Android from silently killing the equalizer.</string>
+    <string name="perm_record_audio_title">Audio access (Visualizer)</string>
+    <string name="perm_record_audio_desc">Optional. Only used to animate Spectrum, Wave, and Orbit visualizers. Audio is never recorded or uploaded.</string>
+    <string name="perm_bt_title">Bluetooth device IDs</string>
+    <string name="perm_bt_desc">Optional (Android 12+). Only needed if you enable Bluetooth identifier matching in Device profiles.</string>
+    <string name="perm_shizuku_title">Enhanced detection (Shizuku)</string>
+    <string name="perm_shizuku_desc">Optional. Helps detect players that do not broadcast standard Android audio sessions.</string>
+    <string name="perm_oem_fallback_note">Opened App Info because your firmware does not expose a direct auto-start screen.</string>
 </resources>

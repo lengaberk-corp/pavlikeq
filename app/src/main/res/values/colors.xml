@@ -1,3 +1,4 @@
 <resources>
     <color name="launcher_background">#171816</color>
+    <color name="notification_accent">#FF864B</color>
 </resources>

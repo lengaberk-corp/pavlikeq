@@ -2,56 +2,71 @@ package com.pavlikeq.equalizer.interception
 
 import android.util.Log
 import androidx.annotation.Keep
-import java.nio.charset.StandardCharsets
-import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 /**
- * Official Shizuku UserService implementation for reading `dumpsys media.audio_flinger`.
+ * Official Shizuku UserService implementation for reading and parsing `dumpsys media.audio_flinger`.
  *
- * Runs inside a persistent Shizuku-managed privileged process (shell/root) so polling
- * does not spawn a new Binder/reflection invocation via private `Shizuku.newProcess`.
+ * Parses and filters AudioFlinger output **inside the privileged process** so Binder transfers
+ * only compact session metadata (strictly `< 32 KiB`), avoiding `TransactionTooLargeException`.
  */
 @Keep
 class ShizukuDumpService : IShizukuDumpService.Stub() {
 
     companion object {
         private const val TAG = "ShizukuDumpService"
-        private const val EXEC_TIMEOUT_MS = 3_000L
-        private const val MAX_OUTPUT_CHARS = 512 * 1024
+    }
+
+    override fun dumpParsedSessions(): String? {
+        val raw = runDumpsys() ?: return null
+        return try {
+            val parsed = DumpParser.parseAudioFlingerState(raw)
+            CompactDumpCodec.encode(parsed, maxChars = DumpIpcLimits.MAX_IPC_CHARS)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse/encode media.audio_flinger in UserService", e)
+            null
+        }
     }
 
     override fun dumpAudioFlinger(): String? {
-        var process: Process? = null
+        val raw = runDumpsys() ?: return null
+        return if (raw.length > DumpIpcLimits.MAX_IPC_CHARS) {
+            raw.substring(0, DumpIpcLimits.MAX_IPC_CHARS)
+        } else {
+            raw
+        }
+    }
+
+    private fun runDumpsys(): String? {
         return try {
-            process = ProcessBuilder("dumpsys", "media.audio_flinger")
+            val process = ProcessBuilder("dumpsys", "media.audio_flinger")
                 .redirectErrorStream(false)
                 .start()
-
-            val output = process.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
-                val sb = StringBuilder(16 * 1024)
-                val buffer = CharArray(4096)
-                var read: Int
-                while (reader.read(buffer).also { read = it } != -1) {
-                    if (sb.length + read > MAX_OUTPUT_CHARS) {
-                        sb.append(buffer, 0, (MAX_OUTPUT_CHARS - sb.length).coerceAtLeast(0))
-                        break
+            when (val result = SafeProcessRunner.execute(process)) {
+                is SafeProcessRunner.Result.Completed -> {
+                    if (result.stdoutTruncated) {
+                        Log.w(TAG, "dumpsys stdout exceeded cap and was truncated")
                     }
-                    sb.append(buffer, 0, read)
+                    if (result.stderrTruncated) {
+                        Log.w(TAG, "dumpsys stderr exceeded cap and was truncated")
+                    }
+                    if (result.exitCode != 0) {
+                        Log.w(TAG, "dumpsys exited with code ${result.exitCode}: ${result.stderr.take(200)}")
+                    }
+                    result.stdout.takeIf { it.isNotBlank() }
                 }
-                sb.toString()
+                is SafeProcessRunner.Result.TimedOut -> {
+                    Log.w(TAG, "dumpsys timed out (reaped=${result.reaped})")
+                    null
+                }
+                is SafeProcessRunner.Result.Failed -> {
+                    Log.e(TAG, "dumpsys execution failed", result.error)
+                    null
+                }
             }
-
-            process.waitFor(EXEC_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            output
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to dump media.audio_flinger in UserService", e)
+            Log.e(TAG, "Failed to start dumpsys media.audio_flinger in UserService", e)
             null
-        } finally {
-            try {
-                process?.destroy()
-            } catch (_: Exception) {
-            }
         }
     }
 

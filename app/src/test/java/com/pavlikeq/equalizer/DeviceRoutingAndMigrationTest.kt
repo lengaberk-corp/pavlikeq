@@ -89,4 +89,70 @@ class DeviceRoutingAndMigrationTest {
         // Master enabled flag preserved across route switch
         assertEquals(false, wired.config.enabled)
     }
+
+    @Test
+    fun `switching between two simultaneously connected bluetooth devices with distinct names`() {
+        val sony = SinkDeviceDescriptor(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "Sony WH-1000XM4", id = 10)
+        val bose = SinkDeviceDescriptor(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "Bose QC45", id = 11)
+        val speaker = SinkDeviceDescriptor(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, "Speaker", id = 1)
+        val connected = listOf(sony, bose, speaker)
+
+        val routeSony = AudioRouteResolver.resolve(activeRoutedDevices = listOf(sony), connectedDevices = connected)
+        val routeBose = AudioRouteResolver.resolve(activeRoutedDevices = listOf(bose), connectedDevices = connected)
+
+        assertEquals("BLUETOOTH_A2DP:sony_wh_1000xm4", routeSony.profileKey)
+        assertEquals("BLUETOOTH_A2DP:bose_qc45", routeBose.profileKey)
+
+        // Switching back to the speaker while both BT devices stay connected
+        val routeSpeaker = AudioRouteResolver.resolve(activeRoutedDevices = listOf(speaker), connectedDevices = connected)
+        assertEquals("SPEAKER", routeSpeaker.profileKey)
+    }
+
+    @Test
+    fun `two simultaneously connected bluetooth devices with identical names are disambiguated`() {
+        val bt1 = SinkDeviceDescriptor(
+            type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            name = "SoundBuds",
+            address = "AA:BB:CC:11:22:33",
+            id = 20
+        )
+        val bt2 = SinkDeviceDescriptor(
+            type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            name = "SoundBuds",
+            address = "AA:BB:CC:44:55:66",
+            id = 21
+        )
+        val connected = listOf(bt1, bt2)
+
+        val r1 = AudioRouteResolver.resolve(activeRoutedDevices = listOf(bt1), connectedDevices = connected)
+        val r2 = AudioRouteResolver.resolve(activeRoutedDevices = listOf(bt2), connectedDevices = connected)
+
+        assertTrue("Identical-name BT devices must resolve to distinct keys", r1.profileKey != r2.profileKey)
+        assertTrue(r1.profileKey.startsWith("BLUETOOTH_A2DP:soundbuds#"))
+        assertTrue(r2.profileKey.startsWith("BLUETOOTH_A2DP:soundbuds#"))
+    }
+
+    @Test
+    fun `single bluetooth device keeps legacy key without suffix`() {
+        val bt = SinkDeviceDescriptor(
+            type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            name = "Sony WH-1000XM4",
+            address = "AA:BB:CC:11:22:33",
+            id = 10
+        )
+        val route = AudioRouteResolver.resolve(listOf(bt), listOf(bt))
+        assertEquals("BLUETOOTH_A2DP:sony_wh_1000xm4", route.profileKey)
+    }
+
+    @Test
+    fun `removing all external sinks falls back cleanly to speaker`() {
+        val speaker = SinkDeviceDescriptor(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, "Built-in Speaker", id = 1)
+        val fallback = AudioRouteResolver.resolve(emptyList(), listOf(speaker))
+        assertEquals(AudioOutputType.SPEAKER, fallback.outputType)
+        assertEquals("SPEAKER", fallback.profileKey)
+
+        val empty = AudioRouteResolver.resolve(emptyList(), emptyList())
+        assertEquals(AudioOutputType.SPEAKER, empty.outputType)
+        assertEquals("SPEAKER", empty.profileKey)
+    }
 }

@@ -1,1 +1,1 @@
-10-band equalizer with 6,033 offline AutoEQ profiles and live visualizers
+5-32 band equalizer with 6,033 offline AutoEQ profiles and live visualizers

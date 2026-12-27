@@ -1,0 +1,6 @@
+5-32 band EQ, AutoEQ v2, routing rules, themes, accent colors, EN/RU UI.
+
+- EqConfig v3: 5-32 bands, 7 filter types, stereo balance, L/R EQ, configurable limiter/MBC, latency mode.
+- AutoEQ v2 (6,033 profiles), fuzzy search, preview, SAF backup/restore, ParametricEQ/GraphicEQ import/export.
+- Device aliases, per-app rules, Quick Settings tile, themes, 10+ custom accent colors, EN/RU localization.
+- Fixed session-0 flapping, WLS curve fitting, post-gain headroom, Shizuku IPC hardening.

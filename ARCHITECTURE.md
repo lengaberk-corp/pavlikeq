@@ -2,18 +2,18 @@
 
 ![Player sessions and output settings feed the foreground service, which updates DynamicsProcessing](docs/assets/architecture.svg)
 
-The app has one Android module. [EqualizerService](app/src/main/java/com/pavlikeq/equalizer/service/EqualizerService.kt) runs in the foreground and tracks two things independently. A change of player determines which sessions get an effect. A change of output determines which settings to use.
+The app has one Android module. [EqualizerService](app/src/main/java/com/pavlikeq/equalizer/service/EqualizerService.kt) runs in the foreground and tracks audio sessions and output routes independently. A change of player determines which sessions get an effect; a change of output (and resolved sample rate) determines which profile and curve fit to apply.
 
 ## Finding sessions
 
-`AudioSessionReceiver` forwards open and close broadcasts. `AudioPlaybackCallback` wakes the tracker when playback changes. With permission, the tracker can also read `dumpsys media.audio_flinger`. It tries the Shizuku user service first, then the legacy Shizuku process API, then direct execution with `DUMP`.
+`AudioSessionReceiver` forwards open and close broadcasts, and `AudioPlaybackCallback` wakes the tracker on media/game playback changes. With permission, the tracker reads `dumpsys media.audio_flinger` via the Shizuku user service (`DumpIpc` with in-process parsing and strict payload/timeout caps), the legacy Shizuku process API, or direct `DUMP` execution.
 
-[DumpParser](app/src/main/java/com/pavlikeq/equalizer/interception/DumpParser.kt) ignores recording threads. It distinguishes active playback from sessions that still exist but are paused. [SessionRegistry](app/src/main/java/com/pavlikeq/equalizer/interception/SessionRegistry.kt) combines these observations with broadcasts. A session discovered through dumps must be missing from three consecutive successful polls for at least six seconds before removal. This keeps short buffering pauses from switching the EQ to the global mix.
+[DumpParser](app/src/main/java/com/pavlikeq/equalizer/interception/DumpParser.kt) ignores recording/spatializer/MMAP capture threads and tracks playback usage and bypass-risk flags (`OFFLOAD`/`DIRECT`/`MMAP`). [SessionPolicy](app/src/main/java/com/pavlikeq/equalizer/interception/SessionPolicy.kt) applies per-app rules and keeps session `0` attached when only bypass-flagged sessions exist.
 
-[DynamicsProcessingEngine](app/src/main/java/com/pavlikeq/equalizer/dsp/DynamicsProcessingEngine.kt) attaches one effect per player session. When there are no player IDs, it falls back to session 0. Switching between these modes avoids applying EQ twice. If Android revokes control, the engine retries after 0.5, 1, 2, 4 and 8 seconds, then waits a minute before allowing another round.
+[DynamicsProcessingBackend](app/src/main/java/com/pavlikeq/equalizer/dsp/DynamicsProcessingBackend.kt) and [DynamicsProcessingEngine](app/src/main/java/com/pavlikeq/equalizer/dsp/DynamicsProcessingEngine.kt) manage one effect per player session or fall back to session `0`. If another app steals control, [DspRecoveryPolicy](app/src/main/java/com/pavlikeq/equalizer/dsp/DspRecoveryPolicy.kt) applies exponential backoff (`0.5 → 1 → 2 → 4 → 8 s`) and keeps the backoff until a `10 s` stability window completes to prevent recreation storms.
 
 ## Changing outputs or settings
 
-[AudioRouteResolver](app/src/main/java/com/pavlikeq/equalizer/routing/AudioRouteResolver.kt) converts the [current output](COMPATIBILITY.md) into a profile key. [ConfigStore](app/src/main/java/com/pavlikeq/equalizer/data/ConfigStore.kt) stores JSON under `device/<profileKey>`. It migrates the old `current` setting to the first output only. Each saved setup includes the AutoEQ gains so the service can restore it while the catalogue loads.
+[AudioRouteResolver](app/src/main/java/com/pavlikeq/equalizer/routing/AudioRouteResolver.kt) and [DeviceProfileManager](app/src/main/java/com/pavlikeq/equalizer/routing/DeviceProfileModels.kt) map the active output to a stable profile key. [ConfigStore](app/src/main/java/com/pavlikeq/equalizer/data/ConfigStore.kt) stores `EqConfig` v3 JSON (lossless migration from v1/v2) under `device/<profileKey>` and persists atomically through a coalescing single-threaded write queue.
 
-Moving a slider updates the in-memory configuration immediately. The service leaves 20 ms between [effect updates](DSP.md) and takes the newest value from `StateFlow`. The store waits 120 ms for edits to settle before writing to preferences on a background thread.
+Interactive gestures use transient preview state (`BandDrag`) so the UI remains responsive while coalescing live DSP updates (`33 ms` intervals + exact commit on release). [PavlikEqTileService](app/src/main/java/com/pavlikeq/equalizer/service/PavlikEqTileService.kt) reflects the live state in Quick Settings without polling.

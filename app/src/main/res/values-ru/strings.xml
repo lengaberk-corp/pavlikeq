@@ -1,0 +1,503 @@
+<resources>
+    <string name="app_name">PavlikEQ</string>
+
+    <!-- Navigation & Status -->
+    <string name="tab_equalizer">Эквалайзер</string>
+    <string name="tab_autoeq">AutoEQ</string>
+    <string name="tab_saved">Сохранённые</string>
+    <string name="tab_sound">Настройки</string>
+    <string name="status_service_stopped">Сервис остановлен</string>
+    <string name="status_processing_off">Обработка выключена</string>
+    <string name="status_waiting_audio">Ожидание аудио</string>
+    <string name="status_on">Включено</string>
+    <string name="status_line_format">%1$s · %2$s</string>
+    <string name="action_turn_on">Включить обработку</string>
+    <string name="action_turn_off">Выключить обработку</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_ok">ОК</string>
+    <string name="action_done">Готово</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_overwrite">Перезаписать</string>
+    <string name="action_reset">Сбросить</string>
+    <string name="action_apply">Применить</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_dismiss">Скрыть</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_allow">Разрешить</string>
+    <string name="action_open_settings">Открыть настройки</string>
+    <string name="action_rename">Переименовать</string>
+    <string name="action_duplicate">Копировать</string>
+    <string name="action_import">Импорт</string>
+    <string name="action_export">Экспорт</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="tile_state_on">Вкл</string>
+    <string name="tile_state_off">Выкл</string>
+    <string name="tile_state_unavailable">Недоступно</string>
+    <string name="tile_no_profile">Нет профиля</string>
+
+    <!-- Service Notifications -->
+    <string name="notif_channel_name">Аудиодвижок PavlikEQ</string>
+    <string name="notif_channel_desc">Статус и управление эквалайзером</string>
+    <string name="notif_processing_off">Обработка выключена</string>
+    <string name="notif_waiting_session">Ожидание аудиосессии</string>
+    <string name="notif_processing_on_format">Обработка вкл · %1$s</string>
+    <string name="notif_action_turn_on">Включить</string>
+    <string name="notif_action_turn_off">Выключить</string>
+    <string name="notif_action_stop">Стоп</string>
+
+    <!-- Playback Panel & Visualizer -->
+    <string name="mode_curve">Кривая</string>
+    <string name="mode_spectrum">Спектр</string>
+    <string name="mode_wave">Волна</string>
+    <string name="mode_orbit">Орбита</string>
+    <string name="cd_overlay_spectrum">Наложить спектр на кривую АЧХ</string>
+    <string name="cd_fullscreen">На весь экран</string>
+    <string name="cd_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="viz_waiting_audio">Ожидание аудио</string>
+    <string name="viz_no_audio_retry">Нет доступа к аудио · Повторить</string>
+    <string name="viz_permission_required">Для визуализации нужен доступ к аудио</string>
+    <string name="cd_visualizer_state">Визуализатор %1$s, %2$s</string>
+    <string name="viz_state_silent">тишина</string>
+    <string name="viz_state_active">активен</string>
+    <string name="viz_state_unavailable">доступ к аудио отсутствует</string>
+
+    <!-- ResponseChart & Interactive Graph -->
+    <string name="chart_legend_combined">Итоговая</string>
+    <string name="chart_legend_analytical">Аналитическая</string>
+    <string name="chart_legend_projected">DSP 32 полосы</string>
+    <string name="chart_legend_autoeq">AutoEQ</string>
+    <string name="chart_legend_headroom">Запас %1$s дБ</string>
+    <string name="chart_readout_format">П%1$d · %2$s · %3$s дБ · Q %4$s</string>
+    <string name="chart_readout_nogain_format">П%1$d · %2$s · %3$s · Q %4$s</string>
+    <string name="chart_band_disabled">Выкл</string>
+    <string name="chart_hint">Тяните узел: частота/усиление · Щипок/колесо: Q</string>
+    <string name="cd_response_chart">График АЧХ эквалайзера. Выбрана полоса %1$d: %2$s, %3$s, Q %4$s</string>
+    <string name="cd_band_state_disabled">отключена</string>
+    <string name="a11y_prev_band">Предыдущая полоса</string>
+    <string name="a11y_next_band">Следующая полоса</string>
+    <string name="a11y_gain_up">Увеличить усиление на 0.5 дБ</string>
+    <string name="a11y_gain_down">Уменьшить усиление на 0.5 дБ</string>
+    <string name="a11y_freq_up">Увеличить частоту</string>
+    <string name="a11y_freq_down">Уменьшить частоту</string>
+    <string name="a11y_q_up">Увеличить Q</string>
+    <string name="a11y_q_down">Уменьшить Q</string>
+    <string name="a11y_toggle_band">Включить или выключить полосу</string>
+    <string name="a11y_reset_band">Сбросить выбранную полосу</string>
+    <string name="a11y_layer_toggle_analytical">Аналитическая кривая</string>
+    <string name="a11y_layer_toggle_projected">Проекция 32 полос</string>
+    <string name="a11y_layer_toggle_headroom">Линия запаса</string>
+    <string name="cd_chart_settings">Настройки отображения графика</string>
+    <string name="chart_show_legend">Показывать обозначения</string>
+
+    <!-- Main EQ & Manual Controls -->
+    <string name="autoeq_title">AutoEQ</string>
+    <string name="autoeq_with_strength">AutoEQ · %1$d%%</string>
+    <string name="autoeq_select_headphones">Выбрать наушники</string>
+    <string name="my_eq_title">Мой EQ</string>
+    <string name="preset_custom">Свой</string>
+    <string name="cd_presets">Пресеты</string>
+    <string name="cd_manual_eq">Ручной эквалайзер</string>
+    <string name="cd_band_count">%1$d полос</string>
+    <string name="channel_left_short">Л</string>
+    <string name="channel_right_short">П</string>
+    <string name="channel_left_label">Левый</string>
+    <string name="channel_right_label">Правый</string>
+    <string name="cd_edit_band">Тип фильтра, частота и Q</string>
+    <string name="cd_decrease_db">Уменьшить на 0.1 дБ</string>
+    <string name="cd_increase_db">Увеличить на 0.1 дБ</string>
+    <string name="cd_reset_band">Сбросить полосу</string>
+    <string name="dialog_band_title">Полоса %1$d</string>
+    <string name="dialog_band_title_channel">Полоса %1$d (%2$s)</string>
+    <string name="label_band_enabled">Полоса включена</string>
+    <string name="label_filter_type">Тип фильтра</string>
+    <string name="filter_type_projection_note">%1$s — аналитически аппроксимируется на 32 полосы DynamicsProcessing.</string>
+    <string name="label_gain">Усиление</string>
+    <string name="label_frequency">Частота</string>
+    <string name="label_q_factor">Добротность Q</string>
+    <string name="q_factor_hint">Чем выше Q, тем уже полоса. Логарифмическая шкала для точной настройки.</string>
+    <string name="cd_fader_label">%1$d Гц %2$s</string>
+
+    <!-- AutoEQ Page -->
+    <string name="autoeq_search_placeholder">Бренд или модель (опечатки и акценты ОК)</string>
+    <string name="filter_source">Источник</string>
+    <string name="filter_brand">Бренд</string>
+    <string name="filter_with_metadata">С метаданными</string>
+    <string name="autoeq_subtitle">Просмотрите кривые АЧХ и метаданные перед применением.</string>
+    <string name="label_strength">Сила</string>
+    <string name="action_export_graphiceq">Экспорт GraphicEQ</string>
+    <string name="action_export_parametric">Экспорт параметрики</string>
+    <string name="action_remove_profile">Убрать профиль</string>
+    <string name="autoeq_catalog_loading_failed">Не удалось загрузить каталог · Повторить</string>
+    <string name="autoeq_nothing_found">Ничего не найдено. Укоротите запрос или сбросьте фильтры.</string>
+    <string name="autoeq_header_catalog">КАТАЛОГ · %1$d</string>
+    <string name="autoeq_header_found">НАЙДЕНО · %1$d</string>
+    <string name="autoeq_legacy_badge">РЕЗЕРВ v1</string>
+    <string name="autoeq_alt_sources">Др. источники: %1$s</string>
+    <string name="autoeq_extreme_dip">Сильный провал</string>
+    <string name="dialog_filter_source">Фильтр по источнику</string>
+    <string name="dialog_filter_brand">Фильтр по бренду</string>
+    <string name="filter_list_placeholder">Фильтр списка…</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_all_selected">Все (выбрано)</string>
+    <string name="dialog_import_error">Ошибка импорта</string>
+    <string name="msg_export_success">Успешно экспортировано.</string>
+    <string name="msg_export_failed">Ошибка экспорта: %1$s</string>
+    <string name="msg_read_failed">Не удалось прочитать файл: %1$s</string>
+
+    <!-- AutoEQ Preview Dialog -->
+    <string name="preview_measured_points">Измерение (%1$d т.)</string>
+    <string name="preview_dsp_32">DSP 32 полосы</string>
+    <string name="preview_combined">Итоговая</string>
+    <string name="preview_brand_model">Бренд / Модель</string>
+    <string name="preview_peak_gain">Пиковое усиление</string>
+    <string name="preview_rec_preamp">Рек. преамп</string>
+    <string name="preview_alt_upstream">Др. измерения</string>
+    <string name="preview_dataset">Датасет</string>
+    <string name="preview_notes">Заметки</string>
+    <string name="preview_clipping_warning">Автозапас выключен. Пик %1$s дБ — включите автозапас или уменьшите преамп во избежание клиппинга.</string>
+    <string name="preview_parametric_filters">Параметрические фильтры (%1$d)</string>
+    <string name="preview_more_filters">… и ещё %1$d</string>
+    <string name="preview_clamp_note">Загрузка в ручные полосы ограничивает усиление до ±15 дБ и Q до 0.1–18.0.</string>
+    <string name="preview_apply_autoeq">Применить как коррекцию AutoEQ</string>
+    <string name="preview_load_manual">Загрузить в ручной эквалайзер</string>
+
+    <!-- Saved & Backup Page -->
+    <string name="saved_title">Сохранённые</string>
+    <string name="saved_subtitle">Текущие настройки сохраняются автоматически. Создайте снимок или экспортируйте полную копию.</string>
+    <string name="saved_save_current">Сохранить текущие настройки</string>
+    <string name="backup_card_title">Резервная копия и экспорт (SAF)</string>
+    <string name="backup_card_desc">Использует системное окно выбора файлов Android (разрешения на доступ к памяти не нужны). Включает профили устройств, правила приложений и тему.</string>
+    <string name="backup_export">Экспорт копии</string>
+    <string name="backup_restore">Восстановить копию</string>
+    <string name="saved_open_in_eq">Открыть в EQ</string>
+    <string name="saved_custom">Свой</string>
+    <string name="saved_my_eq_off">Мой EQ выкл</string>
+    <string name="saved_band_label">%1$d-пол.</string>
+    <string name="dialog_restore_title">Предпросмотр восстановления</string>
+    <string name="backup_preview_summary">Устройства: %1$d · Пресеты: %2$d · Псевдонимы: %3$d · Правила: %4$d\nСхема v%5$d · Дата: %6$s</string>
+    <string name="backup_conflicts_warning">Конфликты: %1$d устр., %2$d прес.</string>
+    <string name="backup_conflict_handling">Разрешение конфликтов:</string>
+    <string name="backup_restore_result">Восстановлено %1$d устр., %2$d прес. (пропущено %3$d, переименовано %4$d).</string>
+    <string name="backup_error_title">Ошибка копии / экспорта</string>
+    <string name="dialog_new_config">Новая конфигурация</string>
+    <string name="label_name">Название</string>
+    <string name="error_name_taken">Это название уже занято</string>
+    <string name="dialog_confirm_target">%1$s \"%2$s\"?</string>
+    <string name="dialog_delete_note">Текущий звук не изменится.</string>
+    <string name="dialog_overwrite_note">Этот снимок будет заменён текущими настройками.</string>
+
+    <!-- Sound Page -->
+    <string name="sound_title">Настройки</string>
+    <string name="label_preamp">Преамп</string>
+    <string name="label_auto_headroom">Автозапас громкости</string>
+    <string name="preamp_headroom_comp">Пик кривой %1$s дБ · Компенсация %2$s дБ · Вход %3$s дБ</string>
+    <string name="preamp_headroom_ok">Пик кривой %1$s дБ · Запаса достаточно · Вход %2$s дБ</string>
+    <string name="preamp_headroom_off">Пик %1$s дБ · Вход %2$s дБ</string>
+    <string name="preamp_headroom_clip_warning">Пик %1$s дБ · Вход %2$s дБ · Возможен клиппинг!</string>
+    <string name="section_appearance">Оформление</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_caption">Выбор темы сохраняется локально и входит в резервную копию.</string>
+    <string name="label_accent_colors">Accent Colors</string>
+    <string name="accent_colors_title">Accent Colors</string>
+    <string name="accent_colors_caption">Выберите акцентный цвет для элементов интерфейса и визуализаторов или создайте свой.</string>
+    <string name="accent_colors_custom_section">СВОИ</string>
+    <string name="accent_colors_create_custom">Создать свой цвет</string>
+    <string name="accent_colors_preview_label">Предпросмотр</string>
+    <string name="accent_colors_hue">Тон</string>
+    <string name="accent_colors_saturation">Насыщенность</string>
+    <string name="accent_colors_brightness">Яркость</string>
+    <string name="accent_colors_hex_label">HEX-код</string>
+    <string name="accent_colors_hex_error">Введите 6-значный HEX-цвет (например #FF8A50)</string>
+    <string name="accent_colors_name_label">Название (необязательно)</string>
+    <string name="label_language">Язык</string>
+    <string name="language_caption">Если язык системы русский, автоматически выбирается русский; иначе используется English. Сохраняется локально.</string>
+
+    <!-- Device Profiles -->
+    <string name="section_device_profiles">Профили устройств</string>
+    <string name="device_profiles_caption">Создавайте отдельные профили для разных проводных наушников (например, Simgot EW200, Moondrop Aria).</string>
+    <string name="device_add_alias">Новый профиль</string>
+    <string name="device_restore_generic_wired">Восстановить общий проводной</string>
+    <string name="device_active_badge">Активен</string>
+    <string name="device_builtin_badge">Встроенный</string>
+    <string name="device_use_profile">Выбрать</string>
+    <string name="device_reset_profile">Сбросить</string>
+    <string name="device_create_dialog_title">Новый профиль наушников / устройства</string>
+    <string name="device_rename_dialog_title">Переименовать профиль</string>
+    <string name="device_delete_dialog_title">Удалить \"%1$s\"?</string>
+    <string name="device_delete_dialog_body">Удаляет псевдоним и его изолированную конфигурацию. Другие профили не затронуты.</string>
+    <string name="device_reset_dialog_title">Сбросить \"%1$s\"?</string>
+    <string name="device_reset_dialog_body">Все полосы, тон, преамп и AutoEQ этого профиля вернутся к значениям по умолчанию.</string>
+    <string name="device_disambig_title">Опциональное распознавание устройств</string>
+    <string name="device_disambig_bt">Распознавание Bluetooth по ID (опционально)</string>
+    <string name="device_disambig_bt_desc">Требует разрешение BLUETOOTH_CONNECT (API 31+) только при включении. Не собирается скрыто.</string>
+    <string name="device_disambig_bt_grant">Выдать разрешение Bluetooth</string>
+    <string name="device_disambig_usb">Распознавание USB VID:PID (опционально)</string>
+    <string name="device_disambig_usb_desc">Сопоставляет USB-адаптеры, если Android предоставляет дескрипторы.</string>
+    <string name="device_output_type">Тип выхода</string>
+    <string name="device_config_ref">ID конфига: %1$s</string>
+    <plurals name="device_profile_count">
+        <item quantity="one">%d профиль</item>
+        <item quantity="few">%d профиля</item>
+        <item quantity="many">%d профилей</item>
+        <item quantity="other">%d профиля</item>
+    </plurals>
+
+    <!-- Per-App Rules -->
+    <string name="section_per_app_rules">Совместимость приложений</string>
+    <string name="per_app_mode_all">Обрабатывать все (чёрный список)</string>
+    <string name="per_app_mode_allowlist">Только разрешённые (белый список)</string>
+    <string name="per_app_search_placeholder">Поиск приложения или пакета</string>
+    <string name="per_app_filter_all">Все</string>
+    <string name="per_app_filter_configured">С правилом</string>
+    <string name="per_app_filter_stale">Удалённые</string>
+    <string name="per_app_rule_default">По умолч.</string>
+    <string name="per_app_rule_allow">Разрешить</string>
+    <string name="per_app_rule_bypass">Обход</string>
+    <string name="per_app_rule_block">Блок</string>
+    <string name="per_app_stale_badge">Не установлено</string>
+    <string name="per_app_add_package">Добавить пакет вручную</string>
+    <string name="per_app_add_package_hint">com.example.player</string>
+    <string name="per_app_precedence_note">Приоритет: 1) Обход/Блок · 2) Разрешить · 3) Режим по умолчанию.</string>
+    <string name="per_app_global_limit_title">Ограничение глобальной сессии</string>
+    <string name="per_app_global_limit_default">Глобальная сессия 0 Android обрабатывает общий микс. Изолированный обход не гарантируется для путей OFFLOAD, DIRECT, MMAP и общего микса.</string>
+    <string name="per_app_isolation_active">Изоляция по сессиям активна для подтверждённых сессий.</string>
+    <string name="per_app_no_sessions">Нет активных сессий воспроизведения.</string>
+    <plurals name="per_app_rule_count">
+        <item quantity="one">%d правило настроено</item>
+        <item quantity="few">%d правила настроено</item>
+        <item quantity="many">%d правил настроено</item>
+        <item quantity="other">%d правила настроено</item>
+    </plurals>
+
+    <!-- Limiter, Compressor, Tone, Stereo, Engine, Diagnostics -->
+    <string name="section_limiter">Лимитер</string>
+    <string name="label_peak_limiter">Пиковый лимитер</string>
+    <string name="limiter_caption">Пиковый лимитер по сэмплам (без передискретизации истинных пиков / true-peak). Ограничивает пики выше %1$s дБ.</string>
+    <string name="limiter_gentle">Мягкий (-1 дБ, 10:1)</string>
+    <string name="limiter_brickwall">Жёсткий (-0.3 дБ)</string>
+    <string name="limiter_show_params">Настроить параметры лимитера</string>
+    <string name="limiter_hide_params">Скрыть параметры лимитера</string>
+    <string name="section_compressor">Компрессор (MBC)</string>
+    <string name="label_enable_compressor">Включить компрессор</string>
+    <string name="compressor_caption">Выделяется в DSP Android только при включении. Оставьте выключенным для экономии ресурсов HAL.</string>
+    <string name="compressor_wideband">Широкополосный (1 полоса)</string>
+    <string name="compressor_3band">3-полосный MBC</string>
+    <string name="compressor_show_params">Настроить параметры компрессора</string>
+    <string name="compressor_hide_params">Скрыть параметры компрессора</string>
+    <string name="label_threshold">Порог</string>
+    <string name="label_ratio">Степень</string>
+    <string name="label_attack">Атака</string>
+    <string name="label_release">Восстановление</string>
+    <string name="label_knee_width">Ширина колена</string>
+    <string name="label_post_gain">Выходное усиление</string>
+    <string name="section_tone">Тон и кривая</string>
+    <string name="label_rbj_mode">Аналитическая кривая RBJ (WLS)</string>
+    <string name="rbj_mode_on_desc">Аналитический каскад RBJ, аппроксимированный на 32 полосы DynamicsProcessing методом МНК.</string>
+    <string name="rbj_mode_off_desc">Классическая косинусная кривая (совместимость с исходным звуком).</string>
+    <string name="label_bass">Бас</string>
+    <string name="label_treble">Высокие</string>
+    <string name="tone_show_advanced">Частота и Q для баса/высоких</string>
+    <string name="tone_hide_advanced">Скрыть частоту и Q</string>
+    <string name="label_bass_freq">Частота баса</string>
+    <string name="label_bass_q">Q баса</string>
+    <string name="label_treble_freq">Частота высоких</string>
+    <string name="label_treble_q">Q высоких</string>
+    <string name="section_stereo">Стерео</string>
+    <string name="label_balance">Баланс</string>
+    <string name="balance_center">Центр</string>
+    <string name="balance_left">%1$d%% Л</string>
+    <string name="balance_right">%1$d%% П</string>
+    <string name="action_center_balance">По центру</string>
+    <string name="balance_caption">Ослабляющее панорамирование через усиление каналов (не превышает запас).</string>
+    <string name="balance_unsupported">Баланс стерео не поддерживается активным DSP.</string>
+    <string name="label_independent_lr">Раздельный EQ Л / П</string>
+    <string name="independent_lr_desc">Включает отдельные редакторы полос Л и П на вкладке эквалайзера (поканальный Pre-EQ).</string>
+    <string name="independent_lr_unsupported">Раздельный EQ Л/П не поддерживается этим DSP.</string>
+    <string name="section_engine">Аудиодвижок</string>
+    <string name="label_custom_frame_duration">Своя предпочт. длительность кадра</string>
+    <string name="label_preferred_frame_duration">Длительность кадра</string>
+    <string name="frame_duration_caption">Параметр рекомендательный; реальную задержку буфера определяет HAL Android.</string>
+    <string name="label_pre_post_split">Экспериментальное разделение Pre-EQ + Post-EQ</string>
+    <string name="pre_post_split_caption">По умолчанию выключено. AutoEQ в Pre-EQ, ручной EQ в Post-EQ; подробнее в отчёте этапа 2.</string>
+    <string name="latency_time_res_warning_title">Совместимость режима «Временное разрешение»</string>
+    <string name="latency_time_res_fallback_body">Аудиодрайвер устройства отклонил режим «Временное разрешение» (%1$s). Чтобы эквалайзер не отключался, включён откат на «Частотное разрешение». Как исправить: верните «Частотное разрешение» либо отключите свою длительность кадра / попробуйте 10–20 мс.</string>
+    <string name="latency_time_res_no_session_body">В режиме «Временное разрешение» сейчас не захвачена аудиосессия. Как исправить: переключитесь обратно на «Частотное разрешение», выключите и снова включите обработку или перезапустите воспроизведение.</string>
+    <string name="latency_switch_to_freq">Вернуть «Частотное разрешение»</string>
+    <string name="latency_mode_compatibility_note">На некоторых прошивках Android режим «Временное разрешение» может не захватывать звук или отключать EQ. В таком случае верните «Частотное разрешение», задайте длительность кадра 10–20 мс или перезапустите воспроизведение.</string>
+    <string name="section_sessions">Аудиосессии</string>
+    <string name="sessions_summary">%1$s · Подключено сессий: %2$d</string>
+    <string name="sessions_enhanced_enabled">Расширенное определение аудиосессий включено.</string>
+    <string name="sessions_shizuku_hint">Если плеер не определяется, Shizuku поможет найти его аудиосессию.</string>
+    <string name="action_connect_shizuku">Подключить Shizuku</string>
+    <string name="sessions_shizuku_retry">Запустите Shizuku и попробуйте снова.</string>
+    <string name="section_diagnostics">Диагностика</string>
+    <string name="diag_copy_report">Скопировать отчёт</string>
+    <string name="diag_copied_report">Отчёт скопирован</string>
+    <string name="diag_battery_guide">Справка по энергосбережению OEM</string>
+
+    <!-- Units & Common Values -->
+    <string name="unit_db">%1$s дБ</string>
+    <string name="unit_hz">%1$d Гц</string>
+    <string name="unit_ms">%1$s мс</string>
+    <string name="unit_ms_int">%1$d мс</string>
+    <string name="value_unknown">Неизвестно</string>
+    <string name="value_none">нет</string>
+    <string name="value_on">ВКЛ</string>
+    <string name="value_off">ВЫКЛ</string>
+    <string name="value_available">доступно</string>
+    <string name="value_unavailable">недоступно</string>
+    <string name="session_label_format">Сессия #%1$d</string>
+    <string name="session_zero_kept">сессия 0 сохранена</string>
+    <string name="autoeq_meta_preamp">Преамп %1$s дБ</string>
+    <string name="autoeq_meta_peak">Пик %1$s дБ</string>
+    <string name="autoeq_meta_rec_preamp">Рек. преамп %1$s дБ</string>
+    <string name="autoeq_default_import_name">Импортированный EQ</string>
+    <string name="export_default_current_name">PavlikEQ текущий</string>
+    <string name="backup_rejected_format">Резервная копия отклонена (данные не изменены):\n%1$s</string>
+    <string name="backup_warning_format">Предупреждение: %1$s</string>
+    <string name="backup_restore_failed">Ошибка восстановления</string>
+    <string name="device_copy_from_active">Копировать настройки из %1$s</string>
+    <string name="device_band_count_label">%1$d-пол.</string>
+    <string name="per_app_rule_default_upper">ПО УМОЛЧ.</string>
+    <string name="per_app_expand_button">%1$s (%2$d)</string>
+
+    <!-- Diagnostics Details -->
+    <string name="diag_health_label">Состояние DSP: %1$s</string>
+    <string name="diag_health_healthy">В норме</string>
+    <string name="diag_health_recovering">Восстановление (%1$d)</string>
+    <string name="diag_health_degraded">Сбой (восстановление на паузе)</string>
+    <string name="diag_transport_none">Нет (трансляции / сессия 0)</string>
+    <string name="diag_transport_user_service">Shizuku UserService (компактный IPC)</string>
+    <string name="diag_transport_reflection">Shizuku (резервный метод)</string>
+    <string name="diag_transport_local">Локальный ADB DUMP</string>
+    <string name="diag_backend_line">Движок: %1$s</string>
+    <string name="diag_transport_line">Транспорт: %1$s</string>
+    <string name="diag_output_line">Выход: %1$s (%2$s)</string>
+    <string name="diag_session_ids_line">Активные ID сессий DSP: %1$s</string>
+    <string name="diag_sample_rate_line">Частота дискретизации: %1$s</string>
+    <string name="diag_hal_buffer_line">Буфер HAL: %1$d сэмплов</string>
+    <string name="diag_binder_calls_line">Вызовы Binder IPC: %1$d всего (%2$d посл.)</string>
+    <string name="diag_curve_fit_line">Точность аппрокс.: макс.=%1$s дБ, СКО=%2$s дБ, худш.=%3$d Гц (%4$d мкс)</string>
+    <string name="diag_bypass_warning_line">Предупреждение обхода: %1$d сессий с %2$s</string>
+    <string name="diag_dp_line">DynamicsProcessing: %1$s</string>
+    <string name="diag_last_error_line">Последняя ошибка: %1$s</string>
+    <string name="diag_service_start_line">Запуск сервиса: %1$s</string>
+
+    <!-- Filter Types -->
+    <string name="filter_peaking">Пиковый</string>
+    <string name="filter_low_shelf">НЧ-полка</string>
+    <string name="filter_high_shelf">ВЧ-полка</string>
+    <string name="filter_low_pass">ФНЧ</string>
+    <string name="filter_high_pass">ФВЧ</string>
+    <string name="filter_band_pass">Полосовой</string>
+    <string name="filter_notch">Режекторный</string>
+
+    <!-- EQ Presets -->
+    <string name="preset_flat">Ровно</string>
+    <string name="preset_bass_boost">Усиление баса</string>
+    <string name="preset_bass_cut">Ослабление баса</string>
+    <string name="preset_vocal">Вокал</string>
+    <string name="preset_treble_boost">Усиление ВЧ</string>
+    <string name="preset_rock">Рок</string>
+    <string name="preset_electronic">Электроника</string>
+    <string name="preset_acoustic">Акустика</string>
+
+    <!-- Latency Modes -->
+    <string name="latency_freq_name">Частотное разрешение</string>
+    <string name="latency_freq_desc">Выше точность низких частот, больше задержка обработки.</string>
+    <string name="latency_time_name">Временное разрешение</string>
+    <string name="latency_time_desc">Ниже задержка обработки, меньше точность низких частот.</string>
+
+    <!-- Backup Conflict Strategies -->
+    <string name="backup_strategy_skip">Пропускать существующие</string>
+    <string name="backup_strategy_overwrite">Перезаписывать</string>
+    <string name="backup_strategy_rename">Сохранять оба (переименовать)</string>
+
+    <!-- Audio Output Types -->
+    <string name="output_speaker">Динамик</string>
+    <string name="output_builtin_speaker">Встроенный динамик</string>
+    <string name="output_wired">Проводные наушники</string>
+    <string name="output_wired_generic">Проводные наушники (общий)</string>
+    <string name="output_bluetooth">Bluetooth-аудио</string>
+    <string name="output_usb">USB-аудио</string>
+    <string name="output_other">Аудиовыход</string>
+
+    <!-- AutoEQ Metadata Labels -->
+    <string name="form_in_ear">Внутриканальные</string>
+    <string name="form_over_ear">Полноразмерные</string>
+    <string name="form_on_ear">Накладные</string>
+    <string name="form_earbud">Вкладыши</string>
+    <string name="autoeq_type_graphic32">Графический 32</string>
+    <string name="autoeq_type_graphic127">Графический 127</string>
+    <string name="autoeq_type_parametric">Параметрический</string>
+    <string name="autoeq_type_hybrid">Гибридный</string>
+    <string name="preamp_origin_explicit">Явный преамп</string>
+    <string name="preamp_origin_derived">По пику кривой</string>
+    <string name="preamp_origin_none">Нет</string>
+
+    <!-- Background Protection & Permissions -->
+    <string name="section_permissions">Фоновая работа и разрешения</string>
+    <string name="perm_dialog_title">Не закрывать эквалайзер в фоне</string>
+    <string name="perm_dialog_subtitle">Android может останавливать или ограничивать фоновые приложения для экономии заряда. Выдайте эти права, чтобы PavlikEQ стабильно обрабатывал звук без прерываний.</string>
+    <string name="perm_dialog_all_ok_title">Фоновая защита активна</string>
+    <string name="perm_dialog_all_ok_subtitle">Все основные настройки для работы в фоне выполнены. Ниже можно проверить дополнительные разрешения.</string>
+    <string name="perm_banner_title">Нужна настройка работы в фоне</string>
+    <string name="perm_banner_subtitle">Не настроено: %1$d · Нажмите, чтобы выдать и узнать зачем</string>
+    <string name="perm_summary_ok">Защищено · Основные настройки выполнены</string>
+    <string name="perm_summary_missing">Нужно настроить: %1$d</string>
+    <string name="perm_status_granted">Выдано</string>
+    <string name="perm_status_needed">Требуется</string>
+    <string name="perm_status_recommended">Рекомендуется</string>
+    <string name="perm_status_restricted">Ограничено</string>
+    <string name="perm_status_optional">Опционально</string>
+    <string name="perm_check_on_launch">Проверять разрешения при запуске</string>
+    <string name="perm_check_on_launch_desc">Показывать напоминание при открытии приложения, если фоновая защита настроена не полностью.</string>
+    <string name="perm_later">Позже</string>
+    <string name="perm_dont_remind">Не показывать при запуске</string>
+    <string name="perm_optional_header">Дополнительные разрешения (%1$d)</string>
+    <string name="perm_mark_done">Я разрешил</string>
+    <string name="perm_marked_done">Отмечено</string>
+    <string name="perm_action_manage">Настроить</string>
+    <string name="perm_battery_title">Экономия батареи</string>
+    <string name="perm_battery_desc">Не даёт режиму Doze останавливать или усыплять аудиодвижок при выключенном экране и переключении между приложениями.</string>
+    <string name="perm_battery_action">Без ограничений</string>
+    <string name="perm_bg_restriction_title">Фоновая активность</string>
+    <string name="perm_bg_restriction_desc">Сейчас система ограничивает работу PavlikEQ в фоне. Выберите «Без ограничений» в настройках батареи, чтобы обработка звука не пропадала.</string>
+    <string name="perm_bg_restriction_ok_desc">Фоновая активность разрешена системой.</string>
+    <string name="perm_autostart_title">Управление запуском / Автозапуск (%1$s)</string>
+    <string name="perm_autostart_title_generic">Управление запуском / Автозапуск</string>
+    <string name="perm_autostart_desc_xiaomi">Xiaomi/Redmi/POCO часто выгружает приложения в фоне. Включите «Автозапуск» и выберите «Контроль активности → Нет ограничений».</string>
+    <string name="perm_autostart_desc_huawei">Huawei/Honor агрессивно закрывает фоновые сервисы. В «Запуске приложений» выберите «Управление вручную» и включите Автозапуск, Косвенный запуск и Работу в фоновом режиме.</string>
+    <string name="perm_autostart_desc_samsung">Samsung усыпляет фоновые приложения. В батарее выберите «Не ограничено» и уберите PavlikEQ из спящих / глубоко спящих приложений.</string>
+    <string name="perm_autostart_desc_oneplus">OnePlus может закрывать аудиосервисы в фоне. Разрешите автозапуск и фоновую активность в настройках батареи.</string>
+    <string name="perm_autostart_desc_oppo">OPPO/Realme ограничивает запуск в фоне. Включите «Разрешить автозапуск» и «Работу в фоновом режиме».</string>
+    <string name="perm_autostart_desc_vivo">Vivo/iQOO ограничивает фоновые процессы. Включите автозапуск и разрешите высокое энергопотребление в фоне.</string>
+    <string name="perm_autostart_desc_asus">Диспетчер автозапуска ASUS блокирует фоновые сервисы. Разрешите PavlikEQ в списке автозапуска.</string>
+    <string name="perm_autostart_desc_meizu">Meizu автоматически закрывает приложения в фоне. Разрешите работу в фоне и в режиме ожидания.</string>
+    <string name="perm_autostart_desc_transsion">Tecno/Infinix/Itel ограничивает автозапуск. Разрешите автозапуск и отключите ограничения батареи для PavlikEQ.</string>
+    <string name="perm_autostart_desc_generic">Проверьте настройки батареи и управления запуском, чтобы система не закрывала PavlikEQ в фоне.</string>
+    <string name="perm_autostart_note">Android не позволяет автоматически проверить этот переключатель — нажмите «Я разрешил» после настройки.</string>
+    <string name="perm_oem_xiaomi">Xiaomi / HyperOS</string>
+    <string name="perm_oem_huawei">Huawei / Honor</string>
+    <string name="perm_oem_samsung">Samsung</string>
+    <string name="perm_oem_oneplus">OnePlus</string>
+    <string name="perm_oem_oppo">OPPO / Realme</string>
+    <string name="perm_oem_vivo">Vivo / iQOO</string>
+    <string name="perm_oem_asus">ASUS</string>
+    <string name="perm_oem_meizu">Meizu</string>
+    <string name="perm_oem_transsion">Tecno / Infinix / Itel</string>
+    <string name="perm_notif_title">Уведомления</string>
+    <string name="perm_notif_desc">Нужны для постоянного уведомления сервиса с быстрым управлением. Помогают Android не закрывать эквалайзер в фоне.</string>
+    <string name="perm_record_audio_title">Доступ к аудио (визуализатор)</string>
+    <string name="perm_record_audio_desc">Опционально. Нужен только для анимации Спектра, Волны и Орбиты. Звук не записывается и никуда не отправляется.</string>
+    <string name="perm_bt_title">Идентификаторы Bluetooth</string>
+    <string name="perm_bt_desc">Опционально (Android 12+). Нужен только если вы включили распознавание Bluetooth-наушников в профилях устройств.</string>
+    <string name="perm_shizuku_title">Расширенный поиск сессий (Shizuku)</string>
+    <string name="perm_shizuku_desc">Опционально. Помогает находить плееры, которые не передают стандартные аудиосессии Android.</string>
+    <string name="perm_oem_fallback_note">Открыта страница приложения, так как прошивка не даёт прямой переход к экрану автозапуска.</string>
+</resources>

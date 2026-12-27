@@ -14,18 +14,25 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.pavlikeq.equalizer.PavlikEqApp
-import com.pavlikeq.equalizer.dsp.DynamicsProcessingEngine
+import com.pavlikeq.equalizer.R
+import com.pavlikeq.equalizer.dsp.DefaultDspBackendFactory
+import com.pavlikeq.equalizer.dsp.DspBackend
+import com.pavlikeq.equalizer.dsp.DspRecoveryPolicy
 import com.pavlikeq.equalizer.interception.AudioSessionTracker
+import com.pavlikeq.equalizer.interception.SessionPolicy
 import com.pavlikeq.equalizer.interception.ShizukuHelper
 import com.pavlikeq.equalizer.routing.AudioDeviceManager
+import com.pavlikeq.equalizer.routing.DeviceIdentifierHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -57,47 +64,84 @@ class EqualizerService : Service() {
         private val instance = MutableStateFlow<EqualizerService?>(null)
         val running = instance.asStateFlow()
 
+        private val _lastStartError = MutableStateFlow<String?>(null)
+        val lastStartError = _lastStartError.asStateFlow()
+
         /**
-         * Starts the equalizer service as a foreground service.
+         * Starts the equalizer service as a foreground service, returning whether the launch
+         * request was accepted by the platform (false if blocked by Android 12+ background rules).
          */
-        fun start(context: Context) {
+        fun startIfAllowed(context: Context): Boolean {
             val intent = Intent(context, EqualizerService::class.java).apply {
                 action = ACTION_START_EQUALIZER
             }
-            ContextCompat.startForegroundService(context, intent)
-        }
-
-        /**
-         * Stops the equalizer service and releases all DSP effects.
-         */
-        fun stop(context: Context) {
-            val intent = Intent(context, EqualizerService::class.java).apply {
-                action = ACTION_STOP_EQUALIZER
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                _lastStartError.value = null
+                true
+            } catch (e: IllegalStateException) {
+                // Includes ForegroundServiceStartNotAllowedException on API 31+
+                val msg = "Background service start blocked: ${e.message ?: e.javaClass.simpleName}"
+                Log.w(TAG, msg, e)
+                _lastStartError.value = msg
+                false
+            } catch (e: SecurityException) {
+                val msg = "Service start denied by platform: ${e.message ?: e.javaClass.simpleName}"
+                Log.w(TAG, msg, e)
+                _lastStartError.value = msg
+                false
             }
-            context.startService(intent)
         }
 
         /**
-         * Sends an intent to attach a new audio session ID to the DSP engine.
+         * Starts the equalizer service as a foreground service (safe wrapper).
+         */
+        fun start(context: Context) {
+            startIfAllowed(context)
+        }
+
+        /**
+         * Safely stops the equalizer service without calling unrestricted background `startService()`.
+         */
+        fun stop(@Suppress("UNUSED_PARAMETER") context: Context) {
+            val active = instance.value
+            if (active != null) {
+                active.handleStopService()
+                return
+            }
+            Log.d(TAG, "stop() ignored: EqualizerService is not running")
+        }
+
+        /**
+         * Refreshes the ongoing notification text (for example after a runtime language change).
+         */
+        fun refreshNotification() {
+            val active = instance.value ?: return
+            if (active.isForegroundStarted) {
+                active.updateNotification()
+            }
+        }
+
+        /**
+         * Records a newly opened session in [AudioSessionTracker] and wakes the service only if allowed.
+         * Never calls unrestricted background `startService()`.
          */
         fun attachSession(context: Context, sessionId: Int, packageName: String? = null) {
-            val intent = Intent(context, EqualizerService::class.java).apply {
-                action = ACTION_ATTACH_SESSION
-                putExtra(EXTRA_SESSION_ID, sessionId)
-                putExtra(EXTRA_PACKAGE_NAME, packageName)
+            if (sessionId > 0) {
+                AudioSessionTracker.getInstance(context).onBroadcastSessionOpened(sessionId, packageName)
             }
-            context.startService(intent)
+            if (instance.value == null) {
+                startIfAllowed(context)
+            }
         }
 
         /**
-         * Sends an intent to detach an audio session ID from the DSP engine.
+         * Records a closed session in [AudioSessionTracker] without starting the service.
          */
         fun detachSession(context: Context, sessionId: Int) {
-            val intent = Intent(context, EqualizerService::class.java).apply {
-                action = ACTION_DETACH_SESSION
-                putExtra(EXTRA_SESSION_ID, sessionId)
+            if (sessionId > 0) {
+                AudioSessionTracker.getInstance(context).onBroadcastSessionClosed(sessionId, null)
             }
-            context.startService(intent)
         }
     }
 
@@ -113,24 +157,50 @@ class EqualizerService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
     private val settings get() = (application as PavlikEqApp).settings
-    val dspEngine by lazy { DynamicsProcessingEngine() }
+    val dspBackend: DspBackend by lazy { DefaultDspBackendFactory.create(DspRecoveryPolicy()) }
     val audioDeviceManager by lazy { AudioDeviceManager(applicationContext) }
 
     private var isForegroundStarted = false
+    private var sessionObserverJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
+        dspBackend.initialize()
         serviceScope.launch(Dispatchers.Default) {
             settings.config.collect { next ->
-                dspEngine.applyConfig(next)
+                dspBackend.applyConfig(next)
                 // StateFlow is inherently conflated; pausing 20 ms coalesces rapid slider drags
                 // to <=50 Hz while keeping single discrete changes at 0 ms latency.
                 delay(20L)
             }
         }
         serviceScope.launch(Dispatchers.Default) {
-            audioDeviceManager.currentRoute.collect { route ->
-                settings.switchDevice(route.profileKey)
+            combine(
+                audioDeviceManager.currentRoute,
+                audioDeviceManager.outputSampleRateHz,
+                audioDeviceManager.outputFramesPerBuffer
+            ) { route, sampleRateHz, framesPerBuffer ->
+                Triple(route, sampleRateHz, framesPerBuffer)
+            }.distinctUntilChanged().collect { (route, sampleRateHz, framesPerBuffer) ->
+                val discovered = DeviceIdentifierHelper.inspectActiveDevice(
+                    context = applicationContext,
+                    deviceInfo = audioDeviceManager.currentDeviceInfo.value,
+                    outputType = route.outputType,
+                    settings = settings.disambiguationSettings.value
+                )
+                settings.switchToRoute(
+                    route = route,
+                    btAddressSuffix = discovered.btAddressSuffix,
+                    usbVendorId = discovered.usbVendorId,
+                    usbProductId = discovered.usbProductId,
+                    deviceTypeCode = discovered.deviceTypeCode
+                )
+                dspBackend.onOutputRouteChanged(
+                    outputType = route.outputType,
+                    sampleRateHz = sampleRateHz,
+                    framesPerBuffer = framesPerBuffer
+                )
+                TileServiceUpdater.requestUpdate(applicationContext)
             }
         }
         instance.value = this
@@ -146,7 +216,10 @@ class EqualizerService : Service() {
 
         when (action) {
             ACTION_START_EQUALIZER -> {
-                handleStartService()
+                if (!handleStartService()) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
             }
             ACTION_STOP_EQUALIZER -> {
                 handleStopService()
@@ -163,10 +236,11 @@ class EqualizerService : Service() {
                     Log.i(TAG, "Attaching audio session via tracker: $sessionId for package: $pkgName")
                     AudioSessionTracker.getInstance(applicationContext).onBroadcastSessionOpened(sessionId, pkgName)
                 } else if (sessionId == 0) {
-                    dspEngine.reconcileSessions(
-                        AudioSessionTracker.getInstance(applicationContext).activeSessions.value
-                            .map { it.sessionId }.filter { it > 0 }.toSet()
+                    val ids = SessionPolicy.selectReconcileSessionIds(
+                        AudioSessionTracker.getInstance(applicationContext).activeSessions.value,
+                        settings.perAppRules.value
                     )
+                    dspBackend.reconcileSessions(ids)
                 }
             }
             ACTION_DETACH_SESSION -> {
@@ -192,11 +266,11 @@ class EqualizerService : Service() {
         ShizukuHelper.unbindUserService()
         serviceScope.cancel()
         audioDeviceManager.stopMonitoring()
-        dspEngine.releaseAll()
+        dspBackend.shutdown()
         super.onDestroy()
     }
 
-    private fun handleStartService() {
+    private fun handleStartService(): Boolean {
         if (!isForegroundStarted) {
             val notification = buildNotification()
             try {
@@ -210,34 +284,45 @@ class EqualizerService : Service() {
                     startForeground(NOTIFICATION_ID, notification)
                 }
                 isForegroundStarted = true
+                _lastStartError.value = null
                 Log.i(TAG, "Foreground service started with mediaPlayback type")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to start foreground service: ${e.message}", e)
+                val msg = "Failed to start foreground service: ${e.message ?: e.javaClass.simpleName}"
+                Log.e(TAG, msg, e)
+                _lastStartError.value = msg
+                return false
             }
 
-            // Start AudioSessionTracker polling for dumpsys audio sessions
+            audioDeviceManager.startMonitoring()
             AudioSessionTracker.getInstance(applicationContext).startPolling()
-
             observeActiveAudioSessions()
         }
+        return true
     }
 
     private fun handleStopService() {
         Log.i(TAG, "Stopping EqualizerService...")
         isForegroundStarted = false
+        sessionObserverJob?.cancel()
+        sessionObserverJob = null
         AudioSessionTracker.getInstance(applicationContext).stopPolling()
         ShizukuHelper.unbindUserService()
-        dspEngine.releaseAll()
+        dspBackend.releaseAll()
         audioDeviceManager.stopMonitoring()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private fun observeActiveAudioSessions() {
-        serviceScope.launch(Dispatchers.Default) {
-            AudioSessionTracker.getInstance(applicationContext).activeSessions.collect { sessions ->
-                val ids = sessions.mapNotNull { it.sessionId.takeIf { id -> id > 0 } }.toSet()
-                dspEngine.reconcileSessions(ids)
+        sessionObserverJob?.cancel()
+        sessionObserverJob = serviceScope.launch(Dispatchers.Default) {
+            combine(
+                AudioSessionTracker.getInstance(applicationContext).activeSessions,
+                settings.perAppRules
+            ) { sessions, rules ->
+                SessionPolicy.selectReconcileSessionIds(sessions, rules)
+            }.collect { ids ->
+                dspBackend.reconcileSessions(ids)
             }
         }
     }
@@ -245,15 +330,16 @@ class EqualizerService : Service() {
     private fun observeStateAndSyncNotification() {
         serviceScope.launch {
             combine(
-                dspEngine.isEngineEnabled,
+                dspBackend.isEngineEnabled,
                 audioDeviceManager.currentDeviceName,
-                dspEngine.activeSessionIds
+                dspBackend.activeSessionIds
             ) { isEnabled, deviceName, sessions ->
                 Triple(isEnabled, deviceName, sessions.size)
             }.collect {
                 if (isForegroundStarted) {
                     updateNotification()
                 }
+                TileServiceUpdater.requestUpdate(applicationContext)
             }
         }
     }
@@ -264,19 +350,18 @@ class EqualizerService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val isEnabled = dspEngine.isEngineEnabled.value
-        val deviceName = audioDeviceManager.currentDeviceName.value
-        val sessionCount = dspEngine.activeSessionIds.value.size
+        val resContext = (application as PavlikEqApp).localizedContext()
+        val isEnabled = dspBackend.isEngineEnabled.value
+        val activeLabel = settings.activeAlias()?.displayName ?: audioDeviceManager.currentDeviceName.value
+        val sessionCount = dspBackend.activeSessionIds.value.size
 
-
-        val title = "PavlikEQ"
+        val title = resContext.getString(R.string.app_name)
         val statusText = when {
-            !isEnabled -> "Processing off"
-            sessionCount == 0 -> "Waiting for audio session"
-            else -> "Processing on · $deviceName"
+            !isEnabled -> resContext.getString(R.string.notif_processing_off)
+            sessionCount == 0 -> resContext.getString(R.string.notif_waiting_session)
+            else -> resContext.getString(R.string.notif_processing_on_format, activeLabel)
         }
 
-        // PendingIntent to launch main application activity
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val contentPendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -287,7 +372,6 @@ class EqualizerService : Service() {
             )
         }
 
-        // Toggle EQ Action
         val toggleIntent = Intent(this, EqualizerService::class.java).apply {
             action = ACTION_TOGGLE_EQUALIZER
         }
@@ -297,9 +381,8 @@ class EqualizerService : Service() {
             toggleIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val toggleTitle = if (isEnabled) "Turn off" else "Turn on"
+        val toggleTitle = resContext.getString(if (isEnabled) R.string.notif_action_turn_off else R.string.notif_action_turn_on)
 
-        // Stop Service Action
         val stopIntent = Intent(this, EqualizerService::class.java).apply {
             action = ACTION_STOP_EQUALIZER
         }
@@ -313,14 +396,15 @@ class EqualizerService : Service() {
         return NotificationCompat.Builder(this, PavlikEqApp.CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(statusText)
-            .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(this, R.color.notification_accent))
             .setContentIntent(contentPendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(android.R.drawable.ic_media_play, toggleTitle, togglePendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, resContext.getString(R.string.notif_action_stop), stopPendingIntent)
             .build()
     }
 }
