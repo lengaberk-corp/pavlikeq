@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.1](https://github.com/lengaberk-corp/pavlikeq/releases/tag/v1.1.1) — 2026-12-28
+
+Quality-of-life and visualizer performance update.
+
+### Added
+- Undo and Redo buttons next to the preset selector for manual EQ band changes (fader drags, curve drags/pinches/wheel, band parameter edits, preset switches, band count changes, and AutoEQ manual loads), tracked per device without reverting unrelated settings.
+
+### Improved
+- Reworked Spectrum, Wave, and Orbit rendering with a cached static background bitmap, zero steady-state allocations, and GPU-friendly `drawRoundRect` / batched `drawLines` calls.
+- Separated capture, smoothing, and render pacing (`60 FPS` default) with lifecycle/screen-off/idle gating via `AudioPlaybackCallback` and `isMusicActive`.
+- Removed forced 90 Hz display refresh rate override so the system manages refresh rate normally.
+
 ## [1.1.0](https://github.com/lengaberk-corp/pavlikeq/releases/tag/v1.1.0) — 2026-12-27
 
 Major DSP, AutoEQ, routing and UI update.

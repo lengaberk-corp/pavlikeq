@@ -52,7 +52,12 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
     val liveConfig = store.config.collectAsState()
     val output by viewModel.output.collectAsState()
     val activeKey by store.activeDeviceKey.collectAsState()
-    val drag = remember(store, activeKey) { BandDrag(store, activeKey, liveConfig) }
+    val historyState by viewModel.bandHistoryState.collectAsState()
+    val drag = remember(store, activeKey, viewModel) {
+        BandDrag(store, activeKey, liveConfig) { before, after ->
+            viewModel.recordBandChange(before, after)
+        }
+    }
     val config by remember(drag) { derivedStateOf { drag.origin ?: liveConfig.value } }
     val aliases by store.deviceAliases.collectAsState()
     val permissionStatus by viewModel.permissionStatus.collectAsState()
@@ -211,7 +216,8 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
                                             height = chartHeight,
                                             editingRightChannel = editRight,
                                             select = { selected = it },
-                                            update = store::update
+                                            update = store::update,
+                                            onRecordBandChange = viewModel::recordBandChange
                                         )
                                     }
                                     AutoRow(config, { tab = Tab.AUTO }, store::update)
@@ -232,7 +238,14 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
                                         editingRightChannel = editRight,
                                         onSelectChannelRight = { editingRightChannel = it },
                                         select = { selected = it },
-                                        update = store::update
+                                        update = store::update,
+                                        canUndo = historyState.canUndo,
+                                        canRedo = historyState.canRedo,
+                                        onUndo = viewModel::undoBands,
+                                        onRedo = viewModel::redoBands,
+                                        onRecordBandChange = { before, after ->
+                                            viewModel.recordBandChange(before, after)
+                                        }
                                     )
                                     Spacer(Modifier.height(12.dp))
                                 }
@@ -259,7 +272,8 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
                                         height = 128.dp + extra * .4f,
                                         editingRightChannel = editRight,
                                         select = { selected = it },
-                                        update = store::update
+                                        update = store::update,
+                                        onRecordBandChange = viewModel::recordBandChange
                                     )
                                 }
                                 Spacer(Modifier.height(12.dp))
@@ -272,7 +286,14 @@ fun EqualizerScreen(viewModel: EqualizerViewModel) {
                                     editingRightChannel = editRight,
                                     onSelectChannelRight = { editingRightChannel = it },
                                     select = { selected = it },
-                                    update = store::update
+                                    update = store::update,
+                                    canUndo = historyState.canUndo,
+                                    canRedo = historyState.canRedo,
+                                    onUndo = viewModel::undoBands,
+                                    onRedo = viewModel::redoBands,
+                                    onRecordBandChange = { before, after ->
+                                        viewModel.recordBandChange(before, after)
+                                    }
                                 )
                                 Spacer(Modifier.height(12.dp))
                             }
@@ -451,6 +472,7 @@ internal fun Level(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     infoText: String? = null,
+    onChangeFinished: (() -> Unit)? = null,
     change: (Float) -> Unit
 ) {
     val colors = PavlikTheme.colors
@@ -472,7 +494,10 @@ internal fun Level(
                 position = it
                 change(it)
             },
-            onValueChangeFinished = { position = null },
+            onValueChangeFinished = {
+                position = null
+                onChangeFinished?.invoke()
+            },
             valueRange = range,
             colors = SliderDefaults.colors(inactiveTrackColor = colors.track),
             modifier = Modifier.semantics {

@@ -99,6 +99,8 @@
     <string name="my_eq_title">Мой EQ</string>
     <string name="preset_custom">Свой</string>
     <string name="cd_presets">Пресеты</string>
+    <string name="cd_undo">Отменить изменение полос</string>
+    <string name="cd_redo">Повторить изменение полос</string>
     <string name="cd_manual_eq">Ручной эквалайзер</string>
     <string name="cd_band_count">%1$d полос</string>
     <string name="channel_left_short">Л</string>

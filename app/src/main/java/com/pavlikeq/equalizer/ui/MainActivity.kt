@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import com.pavlikeq.equalizer.interception.ShizukuHelper
 import com.pavlikeq.equalizer.service.EqualizerService
+import com.pavlikeq.equalizer.ui.components.VisualizerPolicy
 import com.pavlikeq.equalizer.ui.theme.AppLocaleHelper
 import com.pavlikeq.equalizer.ui.theme.PavlikEqTheme
 import com.pavlikeq.equalizer.ui.theme.buildPavlikColors
@@ -62,15 +63,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "MainActivity onCreate")
 
-        // Request the fastest mode at the current resolution for this window only.
-        @Suppress("DEPRECATION")
-        val screen = windowManager.defaultDisplay
-        val current = screen.mode
-        val rate = screen.supportedModes
-            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-            .maxOfOrNull { it.refreshRate }
-        if (rate != null && rate >= 89f) {
-            window.attributes = window.attributes.apply { preferredRefreshRate = rate }
+        // Keep system-managed display refresh rate instead of forcing 90 Hz globally.
+        // Debug/benchmark builds may supply an optional visualizer FPS override for profiling.
+        val isProfilingPackage = packageName.endsWith(".debug") || packageName.endsWith(".benchmark")
+        if (isProfilingPackage) {
+            val overrideFps = intent?.getIntExtra(VisualizerPolicy.EXTRA_DEBUG_VIZ_FPS, -1) ?: -1
+            VisualizerPolicy.debugTargetFpsOverride = overrideFps.takeIf { it > 0 }
+        } else {
+            VisualizerPolicy.debugTargetFpsOverride = null
         }
 
         window.statusBarColor = 0xFF171816.toInt()

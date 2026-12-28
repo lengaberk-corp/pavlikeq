@@ -518,7 +518,9 @@ internal fun AutoPage(
             },
             onApplyAsManualBands = if (prof.parametricFilters.isNotEmpty()) {
                 {
-                    vm.settings.update(prof.applyAsManualBandsTo(c, applyPreamp = true))
+                    val next = prof.applyAsManualBandsTo(c, applyPreamp = true)
+                    vm.settings.update(next)
+                    vm.recordBandChange(c, next)
                     previewProfile = null
                     applied()
                 }

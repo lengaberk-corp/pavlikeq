@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,7 +49,12 @@ internal fun ManualControls(
     editingRightChannel: Boolean = false,
     onSelectChannelRight: (Boolean) -> Unit = {},
     select: (Int?) -> Unit,
-    update: (EqConfig) -> Unit
+    update: (EqConfig) -> Unit,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
+    onRecordBandChange: (before: EqConfig, after: EqConfig) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val colors = PavlikTheme.colors
@@ -64,9 +71,17 @@ internal fun ManualControls(
         if (selected == null) editing = false
     }
 
-    fun editBand(next: EqBand) = update(
-        if (editingRightChannel) c.editRightBand(next) else c.editBand(next)
-    )
+    val latestConfig by rememberUpdatedState(c)
+
+    fun configWithBand(base: EqConfig, next: EqBand): EqConfig =
+        if (editingRightChannel) base.editRightBand(next) else base.editBand(next)
+
+    fun editBand(next: EqBand) {
+        val base = latestConfig
+        val updated = configWithBand(base, next)
+        update(updated)
+        onRecordBandChange(base, updated)
+    }
 
     fun change(band: EqBand, gain: Float) =
         editBand(band.copy(gainDb = EqBand.clampGain(gain.tenth())))
@@ -129,7 +144,7 @@ internal fun ManualControls(
         }
         Box {
             Row(
-                Modifier.heightIn(min = 48.dp).clickable { presets = true }.padding(horizontal = 8.dp),
+                Modifier.heightIn(min = 48.dp).clickable { presets = true }.padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -138,7 +153,7 @@ internal fun ManualControls(
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = if (c.channelMode == ChannelMode.INDEPENDENT) 105.dp else 125.dp)
+                    modifier = Modifier.widthIn(max = if (c.channelMode == ChannelMode.INDEPENDENT) 74.dp else 108.dp)
                 )
                 Icon(Icons.Rounded.ExpandMore, stringResource(R.string.cd_presets), tint = colors.textSecondary)
             }
@@ -152,13 +167,40 @@ internal fun ManualControls(
                             )
                         },
                         onClick = {
-                            update(c.withPreset(preset))
+                            val next = c.withPreset(preset)
+                            update(next)
+                            onRecordBandChange(c, next)
                             presets = false
                         }
                     )
                 }
             }
         }
+        IconButton(
+            onClick = onUndo,
+            enabled = canUndo,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Icon(
+                Icons.AutoMirrored.Rounded.Undo,
+                contentDescription = stringResource(R.string.cd_undo),
+                tint = if (canUndo) colors.textPrimary else colors.textDisabled,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        IconButton(
+            onClick = onRedo,
+            enabled = canRedo,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Icon(
+                Icons.AutoMirrored.Rounded.Redo,
+                contentDescription = stringResource(R.string.cd_redo),
+                tint = if (canRedo) colors.textPrimary else colors.textDisabled,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(2.dp))
         Switch(
             checked = c.manual,
             onCheckedChange = { update(c.copy(manual = it)) },
@@ -182,7 +224,9 @@ internal fun ManualControls(
                     .heightIn(min = 36.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .clickable {
-                        update(c.withBandCount(count))
+                        val next = c.withBandCount(count)
+                        update(next)
+                        onRecordBandChange(c, next)
                         select(safeIndex?.coerceAtMost(count - 1))
                     }
                     .semantics {
@@ -264,11 +308,41 @@ internal fun ManualControls(
     }
 
     if (editing && selected != null && safeIndex != null) {
+        var sliderOrigin by remember(safeIndex, editingRightChannel) { mutableStateOf<EqConfig?>(null) }
+        var sliderLatest by remember(safeIndex, editingRightChannel) { mutableStateOf<EqConfig?>(null) }
+
+        fun finishSliderEdit() {
+            val before = sliderOrigin
+            val after = sliderLatest
+            sliderOrigin = null
+            sliderLatest = null
+            if (before != null && after != null) {
+                onRecordBandChange(before, after)
+            }
+        }
+
+        fun updateSliderBand(nextBand: EqBand) {
+            val base = latestConfig
+            if (sliderOrigin == null) {
+                sliderOrigin = base
+            }
+            val next = configWithBand(base, nextBand)
+            sliderLatest = next
+            update(next)
+        }
+
+        DisposableEffect(safeIndex, editingRightChannel) {
+            onDispose { finishSliderEdit() }
+        }
+
         val chLabel = if (c.channelMode == ChannelMode.INDEPENDENT) {
             stringResource(if (editingRightChannel) R.string.channel_right_label else R.string.channel_left_label)
         } else null
         AlertDialog(
-            onDismissRequest = { editing = false },
+            onDismissRequest = {
+                finishSliderEdit()
+                editing = false
+            },
             title = {
                 Text(
                     if (chLabel != null) stringResource(R.string.dialog_band_title_channel, safeIndex + 1, chLabel)
@@ -304,17 +378,24 @@ internal fun ManualControls(
                         lineHeight = 16.sp
                     )
                     if (selected.filterType.usesGain) {
-                        Level(stringResource(R.string.label_gain), stringResource(R.string.unit_db, selected.gainDb.db()), selected.gainDb, -15f..15f) {
-                            change(selected, it)
+                        Level(
+                            stringResource(R.string.label_gain),
+                            stringResource(R.string.unit_db, selected.gainDb.db()),
+                            selected.gainDb,
+                            -15f..15f,
+                            onChangeFinished = ::finishSliderEdit
+                        ) {
+                            updateSliderBand(selected.copy(gainDb = EqBand.clampGain(it.tenth())))
                         }
                     }
                     Level(
                         stringResource(R.string.label_frequency),
                         stringResource(R.string.unit_hz, selected.centerFreqHz.roundToInt()),
                         log10(selected.centerFreqHz.coerceIn(20f, 20000f)),
-                        log10(20f)..log10(20000f)
+                        log10(20f)..log10(20000f),
+                        onChangeFinished = ::finishSliderEdit
                     ) {
-                        editBand(selected.copy(centerFreqHz = 10f.pow(it).roundToInt().toFloat()))
+                        updateSliderBand(selected.copy(centerFreqHz = 10f.pow(it).roundToInt().toFloat()))
                     }
                     val logMinQ = log10(EqBand.MIN_Q_FACTOR)
                     val logMaxQ = log10(EqBand.MAX_Q_FACTOR)
@@ -322,21 +403,28 @@ internal fun ManualControls(
                         stringResource(R.string.label_q_factor),
                         "Q = ${selected.qFactor}",
                         log10(selected.qFactor.coerceIn(EqBand.MIN_Q_FACTOR, EqBand.MAX_Q_FACTOR)),
-                        logMinQ..logMaxQ
+                        logMinQ..logMaxQ,
+                        onChangeFinished = ::finishSliderEdit
                     ) {
                         val nextQ = 10f.pow(it).tenth().coerceIn(EqBand.MIN_Q_FACTOR, EqBand.MAX_Q_FACTOR)
-                        editBand(selected.copy(qFactor = nextQ))
+                        updateSliderBand(selected.copy(qFactor = nextQ))
                     }
                     Text(stringResource(R.string.q_factor_hint), color = colors.textSecondary, fontSize = 12.sp)
                 }
             },
             dismissButton = {
-                TextButton({ editBand(defaultBandForIndex(safeIndex)) }) {
+                TextButton({
+                    finishSliderEdit()
+                    editBand(defaultBandForIndex(safeIndex))
+                }) {
                     Text(stringResource(R.string.action_reset))
                 }
             },
             confirmButton = {
-                TextButton({ editing = false }) {
+                TextButton({
+                    finishSliderEdit()
+                    editing = false
+                }) {
                     Text(stringResource(R.string.action_done))
                 }
             }

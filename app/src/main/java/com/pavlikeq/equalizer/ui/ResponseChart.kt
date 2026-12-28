@@ -112,7 +112,8 @@ internal fun ResponseChart(
     height: Dp,
     editingRightChannel: Boolean = false,
     select: (Int?) -> Unit,
-    update: ((EqConfig) -> Unit)? = null
+    update: ((EqConfig) -> Unit)? = null,
+    onRecordBandChange: ((before: EqConfig, after: EqConfig, coalesceKey: String?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val colors = PavlikTheme.colors
@@ -185,9 +186,12 @@ internal fun ResponseChart(
     }
 
     val onUpdate by rememberUpdatedState(update)
-    fun commitBandEdit(nextBand: EqBand) {
+    val onRecord by rememberUpdatedState(onRecordBandChange)
+    fun commitBandEdit(nextBand: EqBand, coalesceKey: String? = null) {
         val base = currentConfig
-        onUpdate?.invoke(if (editingRightChannel) base.editRightBand(nextBand) else base.editBand(nextBand))
+        val next = if (editingRightChannel) base.editRightBand(nextBand) else base.editBand(nextBand)
+        onUpdate?.invoke(next)
+        onRecord?.invoke(base, next, coalesceKey)
     }
 
     fun defaultBandForIndex(idx: Int, count: Int = activeBands.size): EqBand {
@@ -386,7 +390,8 @@ internal fun ResponseChart(
                                             val selIdx = currentSelected ?: continue
                                             val band = currentBands.firstOrNull { it.index == selIdx } ?: continue
                                             val delta = -scrollY
-                                            val next = if (event.keyboardModifiers.isShiftPressed) {
+                                            val shift = event.keyboardModifiers.isShiftPressed
+                                            val next = if (shift) {
                                                 band.copy(
                                                     centerFreqHz = ResponseChartMath.adjustFreqByWheel(band.centerFreqHz, delta)
                                                 )
@@ -395,7 +400,7 @@ internal fun ResponseChart(
                                                     qFactor = ResponseChartMath.adjustQByWheel(band.qFactor, delta)
                                                 )
                                             }
-                                            commitBandEdit(next)
+                                            commitBandEdit(next, coalesceKey = "wheel:${band.index}:$editingRightChannel:$shift")
                                             event.changes.forEach { it.consume() }
                                         }
                                     }

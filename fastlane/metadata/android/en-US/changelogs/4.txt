@@ -1,0 +1,5 @@
+Quality-of-life and visualizer performance update.
+
+- Added Undo and Redo buttons next to the preset selector for manual EQ band changes (drags, pinches, wheel, band parameters, presets, band count, AutoEQ manual loads), tracked per device.
+- Reworked Spectrum, Wave, and Orbit rendering with cached static layers, zero steady-state allocations, and GPU-friendly draw calls.
+- Added 60 FPS visualizer pacing with idle/screen-off gating and removed forced 90 Hz refresh rate override.

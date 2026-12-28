@@ -77,6 +77,8 @@ data class DspStatusUi(
 
 class EqualizerViewModel(application: Application) : AndroidViewModel(application) {
     val settings = (application as PavlikEqApp).settings
+    val bandHistory = BandHistory()
+    val bandHistoryState = bandHistory.state
     val output = MutableStateFlow(Output())
     val dspStatus = MutableStateFlow(DspStatusUi())
     val sessions = AudioSessionTracker.getInstance(application).activeSessions
@@ -203,6 +205,11 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
         loadCatalog()
         refreshDiscoveredApps()
         refreshPermissions()
+        viewModelScope.launch {
+            settings.activeDeviceKey.collect { key ->
+                bandHistory.setActiveDevice(key)
+            }
+        }
         viewModelScope.launch {
             settings.oemAutoStartAcknowledged.collect { ack ->
                 permissionStatus.value = BackgroundPermissionsHelper.check(
@@ -364,4 +371,20 @@ class EqualizerViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun startService() = EqualizerService.start(getApplication())
+
+    fun recordBandChange(before: EqConfig, after: EqConfig, coalesceKey: String? = null) {
+        bandHistory.record(settings.activeDeviceKey.value, before, after, coalesceKey)
+    }
+
+    fun undoBands() {
+        val key = settings.activeDeviceKey.value
+        val next = bandHistory.undo(key, settings.config.value) ?: return
+        settings.update(next)
+    }
+
+    fun redoBands() {
+        val key = settings.activeDeviceKey.value
+        val next = bandHistory.redo(key, settings.config.value) ?: return
+        settings.update(next)
+    }
 }

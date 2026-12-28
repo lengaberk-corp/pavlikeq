@@ -17,7 +17,8 @@ import com.pavlikeq.equalizer.dsp.EqConfig
 internal class BandDrag(
     private val store: ConfigStore,
     private val device: String,
-    private val live: State<EqConfig>
+    private val live: State<EqConfig>,
+    private val onCommit: (before: EqConfig, after: EqConfig) -> Unit = { _, _ -> }
 ) {
     var origin by mutableStateOf<EqConfig?>(null)
         private set
@@ -51,8 +52,11 @@ internal class BandDrag(
     }
 
     fun finish() {
-        if (device == store.activeDeviceKey.value && store.config.value === lastSent) {
-            preview?.let(store::update)
+        val before = origin
+        val after = preview
+        if (before != null && after != null && device == store.activeDeviceKey.value && store.config.value === lastSent) {
+            store.update(after)
+            onCommit(before, after)
         }
         preview = null
         origin = null
